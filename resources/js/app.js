@@ -23,25 +23,6 @@ const updateScrollState = () => {
     }
 };
 
-/**
- * Gently move decorative layers while the page scrolls.
- */
-const parallaxLayers = Array.from(document.querySelectorAll('[data-parallax]'));
-
-const updateParallax = () => {
-    if (prefersReducedMotion) {
-        return;
-    }
-
-    parallaxLayers.forEach((layer) => {
-        const speed = Number.parseFloat(layer.dataset.parallax ?? '0.1');
-        const rect = layer.getBoundingClientRect();
-        const distance = rect.top + rect.height / 2 - window.innerHeight / 2;
-
-        layer.style.transform = `translate3d(0, ${(distance * -speed).toFixed(2)}px, 0)`;
-    });
-};
-
 let ticking = false;
 
 window.addEventListener(
@@ -55,7 +36,6 @@ window.addEventListener(
 
         window.requestAnimationFrame(() => {
             updateScrollState();
-            updateParallax();
             ticking = false;
         });
     },
@@ -63,7 +43,6 @@ window.addEventListener(
 );
 
 updateScrollState();
-updateParallax();
 
 /**
  * Reveal sections as they enter the viewport.

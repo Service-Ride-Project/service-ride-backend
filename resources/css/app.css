@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 
+@plugin "@iconify/tailwind4";
+
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
@@ -24,20 +26,6 @@
     --color-line: #e7e8ea;
     --color-surface: #ffffff;
     --color-surface-alt: #f7f7f8;
-
-    --animate-float: float 7s ease-in-out infinite;
-    --animate-float-slow: float 11s ease-in-out infinite;
-
-    @keyframes float {
-        0%,
-        100% {
-            transform: translateY(0);
-        }
-
-        50% {
-            transform: translateY(-14px);
-        }
-    }
 }
 
 @layer base {
@@ -88,7 +76,7 @@
     }
 
     .btn-primary {
-        @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-brand-500/30 transition duration-300 hover:-translate-y-0.5 hover:bg-brand-600 hover:shadow-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
+        @apply inline-flex items-center justify-center gap-2 rounded-full bg-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-sm transition duration-300 hover:-translate-y-0.5 hover:bg-brand-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
     }
 
     .btn-dark {
@@ -108,7 +96,7 @@
     }
 
     .card-hover {
-        @apply hover:-translate-y-1 hover:border-brand-200 hover:shadow-[0_28px_60px_-36px_rgba(175,20,34,0.45)];
+        @apply hover:-translate-y-1 hover:border-brand-200 hover:shadow-[0_18px_40px_-30px_rgba(16,17,20,0.4)];
     }
 }
 
@@ -137,9 +125,5 @@
         opacity: 1;
         transform: none;
         transition: none;
-    }
-
-    [data-parallax] {
-        transform: none !important;
     }
 }

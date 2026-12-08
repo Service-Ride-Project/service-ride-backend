@@ -5,12 +5,11 @@
 
 @section('content')
     {{-- Hero --}}
-    <section class="relative isolate overflow-hidden">
-        <div data-parallax="0.05" class="pointer-events-none absolute -right-32 -top-32 -z-10 size-[28rem] rounded-full bg-brand-100/80 blur-3xl"></div>
-        <div data-parallax="0.09" class="pointer-events-none absolute -left-40 top-72 -z-10 size-[24rem] rounded-full bg-brand-50 blur-3xl"></div>
+    <section class="relative overflow-hidden">
+        <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-gradient-to-b from-brand-50 via-brand-50/40 to-surface"></div>
 
-        <div class="container-page grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-2 lg:gap-16 lg:py-24">
-            <div class="relative z-10">
+        <div class="container-page grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-[1.05fr_0.95fr] lg:gap-14 lg:py-20">
+            <div>
                 <span class="eyebrow" data-reveal>Super app bengkel &amp; suku cadang</span>
 
                 <h1 class="heading-xl mt-5" data-reveal style="--reveal-delay: 80ms">
@@ -26,85 +25,68 @@
                     <x-landing.app-badges />
                 </div>
 
-                <div class="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-ink-soft" data-reveal style="--reveal-delay: 260ms">
-                    <span class="inline-flex items-center gap-2">
-                        <span class="grid size-5 place-items-center rounded-full bg-brand-50 text-brand-600">
-                            <x-icon name="check" class="size-3" />
-                        </span>
+                <ul class="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-ink-soft" data-reveal style="--reveal-delay: 260ms">
+                    <li class="inline-flex items-center gap-2">
+                        <x-icon name="check" class="size-4 text-brand-600" />
                         Booking online
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                        <span class="grid size-5 place-items-center rounded-full bg-brand-50 text-brand-600">
-                            <x-icon name="check" class="size-3" />
-                        </span>
+                    </li>
+                    <li class="inline-flex items-center gap-2">
+                        <x-icon name="check" class="size-4 text-brand-600" />
                         Pickup &amp; return
-                    </span>
-                    <span class="inline-flex items-center gap-2">
-                        <span class="grid size-5 place-items-center rounded-full bg-brand-50 text-brand-600">
-                            <x-icon name="check" class="size-3" />
-                        </span>
+                    </li>
+                    <li class="inline-flex items-center gap-2">
+                        <x-icon name="check" class="size-4 text-brand-600" />
                         Marketplace suku cadang
-                    </span>
-                </div>
+                    </li>
+                </ul>
             </div>
 
-            <div class="relative mx-auto w-full max-w-md lg:max-w-lg" data-reveal style="--reveal-delay: 180ms">
-                <div class="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-brand-100 via-white to-brand-50 blur-2xl"></div>
-
-                <div class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 p-6 shadow-[0_40px_90px_-40px_rgba(175,20,34,0.75)] sm:p-8">
-                    <div class="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(255,255,255,0.35),transparent_55%)]"></div>
-
-                    <div class="relative flex items-center justify-between text-xs font-semibold text-white/90">
-                        <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 backdrop-blur">
-                            <span class="size-1.5 rounded-full bg-white"></span>
+            <div class="mx-auto w-full max-w-[440px]" data-reveal style="--reveal-delay: 180ms">
+                <div class="rounded-[2rem] border border-line bg-white p-4 shadow-sm sm:p-5">
+                    <div class="flex items-center justify-between px-1 pb-3">
+                        <span class="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+                            <span class="size-2 rounded-full bg-emerald-500"></span>
+                            Bengkel terdekat
+                        </span>
+                        <span class="text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-soft">
                             Service Ride
                         </span>
-                        <span class="uppercase tracking-[0.2em] text-white/60">Aplikasi</span>
                     </div>
 
-                    <picture>
-                        <source srcset="{{ asset('mascot-720.webp') }}" type="image/webp">
-                        <img
-                            src="{{ asset('mascot-720.png') }}"
-                            alt="Maskot Service Ride"
-                            class="relative mx-auto mt-2 w-full max-w-[300px] drop-shadow-[0_24px_40px_rgba(65,6,11,0.45)]"
-                            width="720"
-                            height="720"
-                            fetchpriority="high"
-                        >
-                    </picture>
-
-                    <div class="relative mt-2 grid grid-cols-2 gap-2 text-xs font-semibold text-white">
-                        <div class="rounded-2xl bg-white/12 p-3 backdrop-blur">
-                            <x-icon name="calendar" class="size-4 text-white/80" />
-                            <p class="mt-2">Booking online</p>
-                        </div>
-                        <div class="rounded-2xl bg-white/12 p-3 backdrop-blur">
-                            <x-icon name="box" class="size-4 text-white/80" />
-                            <p class="mt-2">Suku cadang</p>
-                        </div>
+                    <div class="relative rounded-[1.5rem] bg-gradient-to-b from-brand-50 to-brand-100/70 px-6 pt-6 pb-20">
+                        <picture>
+                            <source srcset="{{ asset('mascot-720.webp') }}" type="image/webp">
+                            <img
+                                src="{{ asset('mascot-720.png') }}"
+                                alt="Maskot Service Ride"
+                                class="relative mx-auto w-full max-w-[280px]"
+                                width="720"
+                                height="720"
+                                fetchpriority="high"
+                            >
+                        </picture>
                     </div>
 
-                    <div class="absolute -left-4 top-24 hidden animate-float rounded-2xl bg-white p-3 shadow-xl sm:block">
-                        <div class="flex items-center gap-2.5">
-                            <span class="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                                <x-icon name="truck" class="size-4" />
+                    <div class="relative z-10 -mt-14 rounded-2xl border border-line bg-white p-4 shadow-sm">
+                        <div class="flex items-center justify-between gap-3">
+                            <p class="text-sm font-semibold text-ink">Status booking</p>
+                            <span class="rounded-full bg-brand-50 px-2.5 py-1 text-[10px] font-semibold text-brand-700">
+                                Dijemput
                             </span>
-                            <div>
-                                <p class="text-[10px] text-ink-soft">Driver</p>
-                                <p class="text-xs font-semibold text-ink">Menjemput</p>
+                        </div>
+
+                        <div class="mt-4 grid grid-cols-3 gap-2 text-center">
+                            <div class="rounded-xl bg-surface-alt p-2.5">
+                                <x-icon name="calendar" class="mx-auto size-4 text-brand-600" />
+                                <p class="mt-1.5 text-[10px] font-medium text-ink-soft">Booking</p>
                             </div>
-                        </div>
-                    </div>
-
-                    <div class="absolute -right-3 bottom-16 hidden animate-float-slow rounded-2xl bg-white p-3 shadow-xl sm:block">
-                        <div class="flex items-center gap-2.5">
-                            <span class="grid size-9 place-items-center rounded-xl bg-brand-50 text-brand-600">
-                                <x-icon name="receipt" class="size-4" />
-                            </span>
-                            <div>
-                                <p class="text-[10px] text-ink-soft">Estimasi</p>
-                                <p class="text-xs font-semibold text-ink">Harga &amp; waktu</p>
+                            <div class="rounded-xl bg-brand-50 p-2.5">
+                                <x-icon name="truck" class="mx-auto size-4 text-brand-600" />
+                                <p class="mt-1.5 text-[10px] font-semibold text-brand-700">Dijemput</p>
+                            </div>
+                            <div class="rounded-xl bg-surface-alt p-2.5">
+                                <x-icon name="gear" class="mx-auto size-4 text-ink-soft" />
+                                <p class="mt-1.5 text-[10px] font-medium text-ink-soft">Servis</p>
                             </div>
                         </div>
                     </div>
@@ -254,11 +236,26 @@
                 <div class="absolute -inset-4 -z-10 rounded-[2.5rem] bg-brand-500/20 blur-3xl"></div>
 
                 <div class="rounded-[2rem] border border-white/10 bg-white/[0.04] p-5 shadow-2xl">
-                    <div class="flex items-center justify-between">
-                        <p class="text-sm font-semibold text-white">Katalog suku cadang</p>
-                        <span class="rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
-                            Tersinkron
-                        </span>
+                    <div class="relative flex items-start justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-white">Katalog suku cadang</p>
+                            <p class="mt-1 text-[11px] text-white/50">Cari, cek stok, lalu pesan.</p>
+                            <span class="mt-3 inline-flex rounded-full bg-white/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-white/60">
+                                Tersinkron
+                            </span>
+                        </div>
+
+                        <picture>
+                            <source srcset="{{ asset('mascot-search-800.webp') }}" type="image/webp">
+                            <img
+                                src="{{ asset('mascot-search-800.png') }}"
+                                alt="Maskot Service Ride sedang memeriksa katalog suku cadang"
+                                class="-my-8 -mr-3 w-24 shrink-0 drop-shadow-lg sm:w-28"
+                                width="800"
+                                height="800"
+                                loading="lazy"
+                            >
+                        </picture>
                     </div>
 
                     <div class="mt-4 space-y-3">
@@ -331,14 +328,17 @@
                         </div>
                     </div>
 
-                    <img
-                        src="{{ asset('mascot-720.png') }}"
-                        alt="Maskot Service Ride"
-                        class="mx-auto w-40 drop-shadow-xl sm:w-52 lg:w-full lg:max-w-[240px]"
-                        width="720"
-                        height="720"
-                        loading="lazy"
-                    >
+                    <picture>
+                        <source srcset="{{ asset('mascot-point-800.webp') }}" type="image/webp">
+                        <img
+                            src="{{ asset('mascot-point-800.png') }}"
+                            alt="Maskot Service Ride mengajak bergabung sebagai mitra"
+                            class="mx-auto w-40 drop-shadow-xl sm:w-52 lg:w-full lg:max-w-[240px]"
+                            width="800"
+                            height="800"
+                            loading="lazy"
+                        >
+                    </picture>
                 </div>
             </div>
         </div>
@@ -347,7 +347,7 @@
     {{-- Download CTA --}}
     <section class="pb-16 sm:pb-20 lg:pb-28">
         <div class="container-page">
-            <div data-reveal class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 px-6 py-12 text-white shadow-[0_40px_90px_-50px_rgba(175,20,34,0.9)] sm:px-12 lg:flex lg:items-center lg:justify-between lg:gap-12 lg:py-14">
+            <div data-reveal class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 px-6 py-12 text-white shadow-lg shadow-ink/10 sm:px-12 lg:flex lg:items-center lg:justify-between lg:gap-12 lg:py-14">
                 <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(255,255,255,0.32),transparent_55%)]"></div>
 
                 <div class="relative max-w-xl">
@@ -370,14 +370,46 @@
                     </div>
                 </div>
 
-                <img
-                    src="{{ asset('mascot-720.png') }}"
-                    alt="Maskot Service Ride"
-                    class="relative mx-auto mt-10 w-44 drop-shadow-2xl sm:w-56 lg:mt-0 lg:w-64"
-                    width="720"
-                    height="720"
-                    loading="lazy"
-                >
+                <div class="relative mx-auto mt-10 hidden w-56 shrink-0 sm:block lg:mt-0">
+                    <div class="absolute -inset-6 -z-10 rounded-full bg-white/20 blur-2xl"></div>
+
+                    <div class="rounded-[2.6rem] border-[6px] border-white/25 bg-white/10 p-3 shadow-xl backdrop-blur">
+                        <div class="rounded-[2rem] bg-white p-4 text-ink">
+                            <div class="mx-auto h-1.5 w-10 rounded-full bg-line"></div>
+
+                            <div class="mt-4 flex items-center gap-2">
+                                <span class="grid size-8 place-items-center rounded-xl bg-brand-500 text-white">
+                                    <x-icon name="gear" class="size-4" />
+                                </span>
+                                <div>
+                                    <p class="text-[10px] text-ink-soft">Service Ride</p>
+                                    <p class="text-xs font-semibold">Booking servis</p>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 space-y-2">
+                                <div class="flex items-center gap-2 rounded-xl bg-brand-50 p-2">
+                                    <x-icon name="calendar" class="size-4 shrink-0 text-brand-600" />
+                                    <span class="text-[11px] font-semibold text-ink">Booking servis</span>
+                                </div>
+                                <div class="flex items-center gap-2 rounded-xl bg-surface-alt p-2">
+                                    <x-icon name="truck" class="size-4 shrink-0 text-ink-soft" />
+                                    <span class="text-[11px] font-semibold text-ink">Driver menjemput</span>
+                                </div>
+                                <div class="flex items-center gap-2 rounded-xl bg-surface-alt p-2">
+                                    <x-icon name="box" class="size-4 shrink-0 text-ink-soft" />
+                                    <span class="text-[11px] font-semibold text-ink">Suku cadang</span>
+                                </div>
+                            </div>
+
+                            <div class="mt-4 rounded-xl bg-brand-500 py-2 text-center text-[11px] font-semibold text-white">
+                                Unduh aplikasi
+                            </div>
+
+                            <p class="mt-2 text-center text-[10px] text-ink-soft">Gratis di App Store &amp; Play Store</p>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </section>

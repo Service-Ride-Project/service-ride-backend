@@ -104,8 +104,11 @@ Aturan:
 | Radius kartu | `rounded-3xl` (24px) |
 | Radius panel besar | `rounded-[2.5rem]` (40px) |
 | Radius tombol | `rounded-full` (pill) |
-| Shadow tombol primary | `shadow-lg shadow-brand-500/30` |
-| Shadow kartu hover | `0 28px 60px -36px rgba(175,20,34,0.45)` |
+| Shadow tombol primary | `shadow-sm` (netral, tanpa warna merah) |
+| Shadow kartu hover | `0 18px 40px -30px rgba(16,17,20,0.4)` |
+
+Prinsip bayangan: gunakan bayangan netral/abu tipis untuk memberi kedalaman. Hindari glow atau
+drop-shadow merah yang tebal — warna merah dipakai sebagai aksen field, bukan efek bayangan.
 
 Jarak antar-elemen mengikuti skala Tailwind (`gap-3`, `gap-4`, `mt-5`, `mt-10`, `mt-12`) dan dijaga konsisten.
 
@@ -123,7 +126,7 @@ resources/views/
 ├── home.blade.php                 # landing pengguna (/)
 ├── mitra.blade.php                # landing mitra (/mitra)
 └── components/
-    ├── icon.blade.php             # ikon SVG berbasis nama
+    ├── icon.blade.php             # ikon Solar via kelas Iconify
     └── landing/
         ├── navbar.blade.php       # varian user & mitra
         ├── footer.blade.php
@@ -157,8 +160,17 @@ Semua tombol punya `focus-visible` ring dan transisi `duration-300`. Efek hover 
 ### Kartu
 
 - Dasar: `.card` — putih, border `line`, radius `rounded-3xl`.
-- Hover: `.card-hover` — naik 4px, border `brand-200`, shadow merah lembut.
+- Hover: `.card-hover` — naik 4px, border `brand-200`, shadow netral tipis.
 - Ikon kartu berada di kotak `size-12` dengan latar tonal (`brand`, `ink`, `amber`, `sky`).
+
+### Ikon
+
+- Sumber ikon: **Solar (linear)** melalui `@iconify-json/solar` + plugin `@iconify/tailwind4`.
+- Plugin didaftarkan di `resources/css/app.css` dengan `@plugin "@iconify/tailwind4";`.
+- Komponen `resources/views/components/icon.blade.php` memetakan nama logis (`calendar`, `truck`,
+  `check`, ...) ke kelas literal `icon-[solar--...-linear]` agar terdeteksi Tailwind saat build.
+- Ikon dirender sebagai mask sehingga mengikuti `currentColor`; ukuran diatur lewat `size-*`.
+- Jangan mencampur ikon dari set lain atau SVG manual baru — tambahkan mapping baru di komponen ikon.
 
 ### FAQ
 
@@ -168,7 +180,7 @@ Semua tombol punya `focus-visible` ring dan transisi `duration-300`. Efek hover 
 
 ### Badge toko aplikasi
 
-- `.app-badges` menampilkan dua tombol hitam (App Store & Play Store) dengan ikon SVG inline.
+- `.app-badges` menampilkan dua tombol hitam (App Store & Play Store) dengan logo toko inline.
 - Teks dua baris: label kecil "Unduh di" dan nama toko.
 - `href="#"` karena URL final belum tersedia.
 
@@ -178,7 +190,9 @@ Semua tombol punya `focus-visible` ring dan transisi `duration-300`. Efek hover 
 
 ### `/` — Landing pengguna
 
-1. Hero: headline, subcopy, badge unduh aplikasi, trust bullet, visual maskot + kartu status.
+1. Hero: headline, subcopy, badge unduh aplikasi, trust bullet, dan panel status booking berisi maskot.
+   Panel memakai kartu putih + area maskot `brand-50`; status booking diletakkan di dalam kartu
+   (tanpa elemen absolute yang keluar batas) supaya tidak terpotong di layar kecil.
 2. Layanan (`#layanan`): 4 kartu — booking, pickup, suku cadang, estimasi.
 3. Skala: 4 kartu angka kapabilitas (1 aplikasi, 2 opsi servis, 5 role, 4 status stok).
 4. Cara kerja (`#cara-kerja`): 4 langkah.
@@ -212,10 +226,9 @@ Diimplementasikan di `resources/js/app.js` (vanilla JS, tanpa library tambahan).
    (IntersectionObserver, threshold 0.12). Delay bertingkat memakai CSS variable `--reveal-delay`.
 2. **Progress bar** — garis tipis `brand-500` di atas halaman, `scaleX` mengikuti progres scroll.
 3. **Header state** — shadow muncul setelah scroll 12px.
-4. **Parallax** — blob dekoratif `[data-parallax]` bergerak halus mengikuti scroll.
-5. **Float animation** — chip di hero memakai `animate-float` / `animate-float-slow`.
-6. **Mobile menu** — toggle ikon menu/close + `aria-expanded`.
-7. **Reduced motion** — semua efek dimatikan bila `prefers-reduced-motion: reduce`.
+4. **Header state** — shadow netral muncul setelah scroll 12px.
+5. **Mobile menu** — toggle ikon menu/close + `aria-expanded`.
+6. **Reduced motion** — semua efek dimatikan bila `prefers-reduced-motion: reduce`.
 
 Penting: reveal hanya aktif jika `<html>` memiliki class `js` (ditambahkan inline di `<head>`),
 sehingga konten tetap terlihat saat JavaScript gagal dimuat.
@@ -229,10 +242,21 @@ sehingga konten tetap terlihat saat JavaScript gagal dimuat.
 | `favicon.png` | 512×512 | Favicon utama |
 | `favicon-32.png` | 32×32 | Favicon tab browser |
 | `apple-touch-icon.png` | 180×180 | Ikon iOS |
-| `mascot-720.webp` | 720×720 | Hero (format utama) |
-| `mascot-720.png` | 720×720 | Fallback hero, OG image |
+| `mascot-720.webp` | 720×720 | Hero halaman pengguna (format utama) |
+| `mascot-720.png` | 720×720 | Fallback hero pengguna, OG image, CTA mitra |
+| `mascot-search-800.webp` / `.png` | 800×800 | Maskot kaca pembesar di section Marketplace |
+| `mascot-point-800.webp` / `.png` | 800×800 | Maskot menunjuk di banner mitra (home) dan hero mitra |
 | `wordmark-800.webp` / `.png` | 800px lebar | Logo navbar & footer |
 | `rvintech-900.webp` / `.png` | 900px lebar | Kredit footer |
+
+Aturan pemakaian maskot: **tidak ada aset maskot yang dipakai dua kali dalam satu halaman**.
+
+- Halaman `/`: hero memakai maskot orisinal, marketplace memakai maskot kaca pembesar,
+  banner mitra memakai maskot menunjuk, dan panel download memakai mockup aplikasi (tanpa maskot).
+- Halaman `/mitra`: hero memakai maskot menunjuk, CTA penutup memakai maskot orisinal.
+
+Sumber file maskot baru di `public/` (`maskot_centang.png` berisi pose kaca pembesar,
+`maskot_kacapembesar.png` berisi pose menunjuk). Versi terkompresi diberi nama sesuai isinya.
 
 Aset asli disimpan di luar folder proyek (temp) sebelum dikompresi. Kompresi dilakukan dengan
 `sips` (resize PNG) dan `cwebp` (konversi WebP), tanpa menambah dependency aplikasi.

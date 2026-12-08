@@ -5,11 +5,10 @@
 
 @section('content')
     {{-- Hero --}}
-    <section class="relative isolate overflow-hidden">
-        <div data-parallax="0.05" class="pointer-events-none absolute -right-32 -top-28 -z-10 size-[28rem] rounded-full bg-brand-100/80 blur-3xl"></div>
-        <div data-parallax="0.08" class="pointer-events-none absolute -left-40 top-80 -z-10 size-[24rem] rounded-full bg-brand-50 blur-3xl"></div>
+    <section class="relative overflow-hidden">
+        <div class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[32rem] bg-gradient-to-b from-brand-50 via-brand-50/40 to-surface"></div>
 
-        <div class="container-page grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-2 lg:gap-16 lg:py-24">
+        <div class="container-page grid items-center gap-10 py-10 sm:py-14 lg:grid-cols-2 lg:gap-14 lg:py-20">
             <div class="relative z-10">
                 <span class="eyebrow" data-reveal>Untuk mitra bengkel</span>
 
@@ -39,7 +38,7 @@
             <div class="relative mx-auto w-full max-w-md lg:max-w-lg" data-reveal style="--reveal-delay: 180ms">
                 <div class="absolute -inset-6 -z-10 rounded-[3rem] bg-gradient-to-br from-brand-100 via-white to-brand-50 blur-2xl"></div>
 
-                <div class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 p-6 shadow-[0_40px_90px_-40px_rgba(175,20,34,0.75)] sm:p-8">
+                <div class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 p-6 shadow-xl shadow-ink/15 sm:p-8">
                     <div class="absolute inset-0 bg-[radial-gradient(circle_at_25%_15%,rgba(255,255,255,0.35),transparent_55%)]"></div>
 
                     <div class="relative flex items-center justify-between text-xs font-semibold text-white/90">
@@ -50,17 +49,20 @@
                         <span class="uppercase tracking-[0.2em] text-white/60">Service Ride</span>
                     </div>
 
-                    <div class="relative mt-4 flex items-center gap-4">
-                        <img
-                            src="{{ asset('mascot-720.png') }}"
-                            alt="Maskot Service Ride"
-                            class="w-28 shrink-0 drop-shadow-[0_24px_40px_rgba(65,6,11,0.45)] sm:w-40"
-                            width="720"
-                            height="720"
-                            fetchpriority="high"
-                        >
+                    <div class="relative mt-4 flex flex-col items-center gap-4 sm:flex-row">
+                        <picture class="shrink-0">
+                            <source srcset="{{ asset('mascot-point-800.webp') }}" type="image/webp">
+                            <img
+                                src="{{ asset('mascot-point-800.png') }}"
+                                alt="Maskot Service Ride mengarahkan ke dashboard mitra"
+                                class="w-28 drop-shadow-md sm:w-40"
+                                width="800"
+                                height="800"
+                                fetchpriority="high"
+                            >
+                        </picture>
 
-                        <div class="min-w-0 flex-1 rounded-2xl bg-white p-4 shadow-xl">
+                        <div class="w-full min-w-0 flex-1 rounded-2xl bg-white p-4 shadow-sm">
                             <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">Ringkasan hari ini</p>
 
                             <div class="mt-3 space-y-2.5">
@@ -270,7 +272,7 @@
     {{-- CTA --}}
     <section class="pb-16 sm:pb-20 lg:pb-28">
         <div class="container-page">
-            <div data-reveal class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 px-6 py-12 text-white shadow-[0_40px_90px_-50px_rgba(175,20,34,0.9)] sm:px-12 lg:flex lg:items-center lg:justify-between lg:gap-12 lg:py-14">
+            <div data-reveal class="relative overflow-hidden rounded-[2.5rem] bg-gradient-to-br from-brand-500 via-brand-600 to-brand-700 px-6 py-12 text-white shadow-lg shadow-ink/10 sm:px-12 lg:flex lg:items-center lg:justify-between lg:gap-12 lg:py-14">
                 <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_15%,rgba(255,255,255,0.32),transparent_55%)]"></div>
 
                 <div class="relative max-w-xl">
@@ -301,7 +303,7 @@
                 <img
                     src="{{ asset('mascot-720.png') }}"
                     alt="Maskot Service Ride"
-                    class="relative mx-auto mt-10 w-44 drop-shadow-2xl sm:w-56 lg:mt-0 lg:w-64"
+                    class="relative mx-auto mt-10 w-44 drop-shadow-xl sm:w-56 lg:mt-0 lg:w-64"
                     width="720"
                     height="720"
                     loading="lazy"
