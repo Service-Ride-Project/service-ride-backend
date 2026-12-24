@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project memory — the durable source of truth about WHAT this project is and WHY.
+  Replaces README.md as the reference for humans and AI assistants.
+
+  BUSINESS SPEC POLICY (reaffirmed 2026-12-25):
+  docs/instructions/todo-2.xml is the authoritative business workflow specification.
+  It is a DRAFT — the owner keeps revising it (rewritten 2026-12-25 to a simpler
+  feature-based version), and business processes may change.
+  This file therefore LINKS to it (specRef anchors, validated with xmllint XPath)
+  instead of re-summarizing it, because summaries lose detail and drift on edits.
+  Read the actual todo-2.xml element before acting on any process below.
+  Last updated: 2026-12-25.
+-->
+<project>
+
+    <identity>
+        <name>Service Ride</name>
+        <type>Super App — API Backend</type>
+        <repository>ServiceRideBackend</repository>
+        <kind>Laravel ^13 (PHP ^8.3) JSON API backend</kind>
+        <defaultDatabase>sqlite (tests use :memory:)</defaultDatabase>
+        <description source="docs/instructions/todo-2.xml#/project/overview">Super app integrating marketplace, warehouse management, and vehicle service booking/management (electric and conventional vehicles). API-based logic is the focus, not UI.</description>
+        <target_market source="docs/instructions/todo-2.xml#/project/features/feature[@name='Partner/Merchant Management']">Indonesia (KBLI codes and NIB licensing, verified per branch)</target_market>
+    </identity>
+
+    <objectives>
+        <objective status="current">Build the backend API for the Service Ride super app — the product surface is an HTTP/JSON API, not server-rendered pages.</objective>
+        <objective status="current">Implement the five features of docs/instructions/todo-2.xml: Partner/Merchant Management, Online Booking System, Offline Booking System, Warehouse Management, Marketplace.</objective>
+        <objective status="current">Establish the user domain: accounts with a verification lifecycle, per-user addresses, and partner (mitra) businesses owned by users.</objective>
+    </objectives>
+
+    <glossary>
+        <term name="Mitra">Indonesian for "partner" — a business (workshop and/or store) onboarding onto the platform; modeled by App\Models\Partnership. The revised spec treats "partner" and "partnership" as the same thing.</term>
+        <term name="User">Consumer account; App\Models\User, status governed by App\Enums\UserStatus.</term>
+        <term name="NIB">Nomor Induk Berusaha — Indonesian business identification number, now attached per branch (was per partner in the previous spec revision).</term>
+        <term name="KBLI">Indonesian business classification code; workshop branches and marketplace branches each carry their own KBLI on their branch record.</term>
+        <term name="Branch">The operational hub of the simplified design: partners register each branch individually, a branch is one business type (workshop OR marketplace), and verification, warehouse, bookings, roles and store listings all hang off the branch — not off the partnership.</term>
+        <term name="Detail stock">Item-level tracking where each physical part gets its own QR label, scanned individually by staff, mechanics, and marketplace operators (Warehouse Management feature).</term>
+        <term name="Staged payment">Booking payments split into pickup, estimate, and delivery fee rows (BookingFee), itemized on the final receipt (Online Booking System step 12).</term>
+    </glossary>
+
+    <businessProcesses spec="docs/instructions/todo-2.xml" specStatus="draft — simplified 2026-12-25, owner still revising; do not treat summaries here as complete">
+        <process id="account-lifecycle" codeStatus="schema-ready" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Partner/Merchant Management']">
+            <implemented>users table + App\Enums\UserStatus: accounts start Pending (1) → Verified (2), moderators can set Blocked (3). email_verified_at exists but MustVerifyEmail is commented out on the model, so email verification is not enforced.</implemented>
+            <gaps>No endpoints or policies yet. Partner-side roles (driver opt-in, staff, mechanics) have no tables — see docs/database.mmd Branch/RoleAssignment planned entities.</gaps>
+        </process>
+
+        <process id="branch-management" codeStatus="partially-schema-ready" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Partner/Merchant Management']">
+            <implemented>partnerships table + Partnership::owner(): a flat partner record per owner user. Partnership IS the parent partner — no separate Partner entity.</implemented>
+            <gaps>Branch table does not exist yet. Revised model: each branch registered individually, one business_type per branch, its own NIB + KBLI, manual verification; warehouse auto-activates on verification. Full design in docs/database.mmd PLANNED sections.</gaps>
+        </process>
+
+        <process id="online-booking" codeStatus="not-started" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Online Booking System']/workflow">
+            <note>12-step flow (simplified from the previous 8-phase spec): vehicle + issue description + nearest workshop in city → pickup method choice → pickup cost and driver tracking with location history and photo confirmations → under technician inspection → estimate with parts, labor, and estimated completion → accept (pay) or decline (self pickup or paid delivery) → work with screenshot evidence → return options → booking history with receipt and staged-payment breakdown. The workflow element is canonical — re-read it before implementing.</note>
+        </process>
+
+        <process id="offline-booking" codeStatus="not-started" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Offline Booking System']">
+            <note>Walk-in customer shows their Service Ride QR; staff records the service. Simplified by design: no pickup/delivery, no approval workflow, only two statuses ("Being Serviced", "Service Completed/Estimate Ready"). Essentially online recording of offline visits, using the same Booking table with channel=offline.</note>
+        </process>
+
+        <process id="warehouse-management" codeStatus="not-started" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Warehouse Management']">
+            <note>Standard spare-parts stock plus detail_stock QR labels; item status labels (notably sold via marketplace, reserved for booking estimates with a 1-hour cancel window) and explicit conflict prevention (reserve-sell-approve race). Auto-activated per verified branch; syncs marketplace stock and feeds workshop part estimates.</note>
+        </process>
+
+        <process id="marketplace" codeStatus="not-started" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Marketplace']">
+            <note>Spare-parts e-commerce, end-users only: cart, transactions, receipts, discounts, payment methods, third-party shipping status tracking. Multi-vendor/multi-product: one transaction spans multiple stores (branches) with separate shipping arrangements but a single unified payment. Marketplace branch = the store; no separate Store entity.</note>
+        </process>
+
+        <process id="address-book" codeStatus="schema-ready" specRef="docs/instructions/todo-2.xml#/project/features/feature[@name='Online Booking System']">
+            <implemented>addresses table: users keep multiple labeled addresses; cascade-deleted with the user; consumed by booking pickup/delivery.</implemented>
+            <gaps>uuid column is unique at table level but nothing generates it; no API yet. Branch also references an Address row for its location (planned).</gaps>
+        </process>
+    </businessProcesses>
+
+    <keyDecisions>
+        <decision date="2026-12-22" status="active">Domain models created ahead of HTTP layer: only User, Address, Partnership exist so far; controllers and routes deferred until the API phase.</decision>
+        <decision date="2026-12-24" status="active">Schema documentation lives in a single Mermaid file (docs/database.mmd) instead of per-domain XML — easier to review.</decision>
+        <decision date="2026-12-24" status="active">This file (docs/memory.xml) plus docs/api.xml are the living project/API docs; README.md is treated as legacy boilerplate.</decision>
+        <decision date="2026-12-24" status="active">Every change must be recorded in docs/project-architecture.xml and docs/log.xml (see AGENTS.md).</decision>
+        <decision date="2026-12-25" status="active">docs/instructions/todo-2.xml is the canonical business spec, DRAFT and owner-revised: memory.xml links via specRef anchors and never re-summarizes; anchors must be re-validated after every owner revision (element renames break them silently).</decision>
+        <decision date="2026-12-25" status="active">Owner simplified the spec to a branch-centric model: partner == partnership (single Partnership entity, no Partner table), NIB and KBLI live on each Branch (workshop KBLI and marketplace KBLI differ per branch), warehouse auto-activates per verified branch, and everything operational is linked to and managed by the branch. docs/database.mmd redesigned accordingly (54 → 39 entities).</decision>
+    </keyDecisions>
+
+    <currentStatus asOf="2026-12-25">
+        Bootstrap phase: Laravel skeleton with the user-domain schema (users, addresses, partnerships) and models only. No API endpoints implemented (see docs/api.xml), no tests beyond framework examples. Business direction is the simplified, branch-centric feature spec in docs/instructions/todo-2.xml, linked above; target schema design in docs/database.mmd.
+    </currentStatus>
+</project>

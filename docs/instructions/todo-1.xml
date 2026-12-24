@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<log done="true">
+    <prompt>Here's what you need to do</prompt>
+    <list>
+        <item>Add a user.xml file to /docs/database with content that represents the database, columns, and relationships.</item>
+        <item>Add /docs/project-architecture.xml so that when you're looking for something related to your code, you don't have to scan through all the files—just check /docs/project-architecture.xml.</item>
+        <item>Update AGENTS.md for future AI information; whenever there is a code change, it must be recorded in project-architecture.xml to prevent errors, and log.xml also needs to be updated every time I make a change.</item>
+    </list>
+</log>

@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project architecture map for ServiceRideBackend.
+  Purpose: locate code without scanning the whole repository.
+  MAINTENANCE RULE: every code change MUST be reflected here (see AGENTS.md).
+  Last updated: 2026-12-24.
+-->
+<architecture project="ServiceRideBackend" type="laravel-backend">
+
+    <stack>
+        <component name="PHP" version="^8.3"/>
+        <component name="Laravel Framework" version="^13.17"/>
+        <component name="Database" default="sqlite" note="DB_CONNECTION in .env(.example); tests use sqlite :memory:"/>
+        <component name="Tests" tool="PHPUnit ^12.5" suites="Unit, Feature" config="phpunit.xml"/>
+        <component name="Frontend build" tool="Vite (vite.config.js, package.json)" note="assets only; app logic is backend"/>
+        <component name="Code style" tool="Laravel Pint (laravel/pint, dev dependency)"/>
+    </stack>
+
+    <commands>
+        <command name="composer setup" description="Install deps, copy .env.example to .env, generate key, migrate, npm install + build."/>
+        <command name="composer dev" description="Run the local dev server (php artisan dev)."/>
+        <command name="composer test" description="Clear config, then run php artisan test."/>
+    </commands>
+
+    <layout>
+        <path value="app/Enums/" purpose="Typed enums used by models and database columns.">
+            <file name="UserStatus.php" class="App\Enums\UserStatus" summary="int enum: Pending=1, Verified=2, Blocked=3; default for users.status."/>
+        </path>
+        <path value="app/Models/" purpose="Eloquent models; one file per domain entity.">
+            <file name="User.php" class="App\Models\User" summary="Authenticatable account. #[Fillable] name/email/password, #[Hidden] password/remember_token, casts: email_verified_at=datetime, password=hashed. Uses HasFactory, Notifiable."/>
+            <file name="Address.php" class="App\Models\Address" summary="User address. $fillable: name, user_id, province_id, city_id, address, zip_code, recipient_name, recipient_number."/>
+            <file name="Partnership.php" class="App\Models\Partnership" summary="Partner business owned by a user. SoftDeletes; owner() belongsTo(User, 'owner_id')."/>
+        </path>
+        <path value="app/Http/Controllers/" purpose="HTTP controllers.">
+            <file name="Controller.php" class="App\Http\Controllers\Controller" summary="Empty base controller; no concrete controllers yet."/>
+        </path>
+        <path value="app/Providers/" purpose="Service providers.">
+            <file name="AppServiceProvider.php" summary="single register()/boot() hooks; currently no bindings."/>
+        </path>
+        <path value="bootstrap/" purpose="App bootstrap.">
+            <file name="app.php" summary="Application/route/middleware configuration."/>
+            <file name="providers.php" summary="Registered providers list."/>
+        </path>
+        <path value="config/" purpose="Framework config files, one per subsystem.">
+            <entry name="auth.php" note="default guard 'web', provider 'users' => App\Models\User."/>
+            <entry name="database.php" note="connections; sqlite is default via env."/>
+            <entry name="logging.php, session.php, cache.php, queue.php, mail.php, filesystems.php, services.php, app.php" note="standard Laravel config."/>
+        </path>
+        <path value="database/migrations/" purpose="Schema definition — source of truth for tables.">
+            <file name="0001_01_01_000000_create_users_table.php" tables="users, password_reset_tokens, sessions"/>
+            <file name="0001_01_01_000001_create_cache_table.php" tables="cache, cache_locks"/>
+            <file name="0001_01_01_000002_create_jobs_table.php" tables="jobs, job_batches, failed_jobs"/>
+            <file name="2026_12_22_050828_create_addresses_table.php" tables="addresses"/>
+            <file name="2026_12_22_061717_create_partnerships_table.php" tables="partnerships"/>
+        </path>
+        <path value="database/factories/" purpose="Model factories for tests/seeding.">
+            <file name="UserFactory.php" model="App\Models\User"/>
+        </path>
+        <path value="database/seeders/" purpose="Seed data.">
+            <file name="DatabaseSeeder.php" summary="Creates one Test User (test@example.com)."/>
+        </path>
+        <path value="routes/" purpose="Route definitions.">
+            <file name="web.php" summary="GET / returns the welcome view; no API routes yet."/>
+            <file name="console.php" summary="Defining artisan commands; contains the default 'inspire' closure."/>
+        </path>
+        <path value="resources/" purpose="Blade views and Vite assets.">
+            <entry name="views/welcome.blade.php"/>
+            <entry name="css/app.css, js/app.js"/>
+        </path>
+        <path value="public/" purpose="Web entry point (index.php), favicon, robots."/>
+        <path value="storage/" purpose="Logs (storage/logs), framework cache, app disk."/>
+        <path value="tests/" purpose="PHPUnit suites.">
+            <entry name="Unit/" note="ExampleTest only."/>
+            <entry name="Feature/" note="ExampleTest only."/>
+        </path>
+        <path value="docs/" purpose="Project documentation (maintained alongside code).">
+            <entry name="memory.xml" note="Project identity, core principles, objectives, glossary, key decisions — businessProcesses link to todo-2.xml; authoritative over README.md."/>
+            <entry name="api.xml" note="Lightweight API registry: endpoints, requests, responses, status codes; must be updated with every route change."/>
+            <entry name="database.mmd" note="Mermaid ER diagram, 3NF: IMPLEMENTED section mirrors migrations exactly, branch-centric PLANNED sections follow the revised todo-2 feature spec (partner=partnership, NIB/KBLI per branch)."/>
+            <entry name="project-architecture.xml" note="This map."/>
+            <entry name="log.xml" note="Change log; append an entry for every change."/>
+            <entry name="instructions/" note="Task briefs (todo-*.xml); todo-2.xml is the DRAFT business workflow spec, linked from memory.xml via specRef — re-read before implementing, never re-summarize."/>
+        </path>
+    </layout>
+
+    <conventions>
+        <rule>Schema changes: add a migration in database/migrations/, update the model, then update docs/database.mmd (Mermaid erDiagram).</rule>
+        <rule>New domain entities are added as entities in docs/database.mmd; split into a new .mmd file only if the single diagram becomes unreviewable.</rule>
+        <rule>Every code change: record it in this file (if layout/behavior changed) and append an entry to docs/log.xml.</rule>
+    </conventions>
+
+    <changeLog>
+        <entry date="2026-12-24" summary="Initial architecture map covering enums, models, migrations, routes, config, and docs layout."/>
+        <entry date="2026-12-24" summary="Replaced docs/database/user.xml with docs/database.mmd (Mermaid ER diagram); deleted the docs/database/ folder."/>
+        <entry date="2026-12-24" summary="Added docs/memory.xml (project memory/business processes) and docs/api.xml (endpoint registry); registered both in AGENTS.md doc map."/>
+        <entry date="2026-12-25" summary="memory.xml restructured: todo-2.xml (draft business workflow spec) is now canonical, linked via specRef anchors instead of duplicated summaries; glossary/core principles/compliance added; AGENTS.md doc map updated."/>
+        <entry date="2026-12-25" summary="docs/database.mmd expanded from 5 implemented tables to the full 3NF target schema (54 entities) covering all five todo-2 modules, with IMPLEMENTED vs PLANNED sections."/>
+        <entry date="2026-12-25" summary="Owner revised todo-2.xml to the simpler branch-centric spec; database.mmd redesigned to 39 entities (Partner/BranchEnablement/Store merged into Partnership+Branch, NIB/KBLI per branch, review and licensing-history entities dropped); memory.xml specRef anchors re-pointed to the new feature elements and validated."/>
+    </changeLog>
+</architecture>

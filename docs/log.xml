@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<log>
+    <entry date="2026-12-24" author="assistant" task="docs/instructions/todo-1.xml">
+        <summary>Created the docs structure required by todo-1 and its maintenance rules.</summary>
+        <changes>
+            <change action="create" path="docs/instructions/" reason="Folder for task briefs."/>
+            <change action="create" path="docs/log.xml" reason="Change log required by todo-1 item 3."/>
+            <change action="create" path="docs/database/user.xml" reason="todo-1 item 1: schema, columns, and relationships for the user domain (users, addresses, partnerships, password_reset_tokens, sessions, UserStatus enum)."/>
+            <change action="create" path="docs/project-architecture.xml" reason="todo-1 item 2: navigation map so code lookup does not require scanning the repository."/>
+            <change action="edit" path="AGENTS.md" reason="todo-1 item 3: rules mandating updates to project-architecture.xml and log.xml on every code change."/>
+            <change action="edit" path="docs/instructions/todo-1.xml" reason="Mark task done."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-24" author="assistant" task="user request: Mermaid schema doc">
+        <summary>Replaced per-domain XML schema docs with a single Mermaid ER diagram for easier review.</summary>
+        <changes>
+            <change action="create" path="docs/database.mmd" reason="ER diagram mirroring current migrations (User, Address, Partnership, PasswordResetToken, Session)."/>
+            <change action="delete" path="docs/database/user.xml" reason="Superseded by docs/database.mmd; folder docs/database/ removed."/>
+            <change action="edit" path="docs/project-architecture.xml" reason="Docs layout, conventions, and changeLog now point to docs/database.mmd."/>
+            <change action="edit" path="AGENTS.md" reason="Doc map, rule 3, and checklist updated to the new schema file."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-24" author="assistant" task="user request: project + API documentation">
+        <summary>Added durable project memory and a lightweight API registry; registered both across the doc system.</summary>
+        <changes>
+            <change action="create" path="docs/memory.xml" reason="Project identity, objectives, glossary, business processes (schema-ready vs design-only), key decisions — README.md is legacy boilerplate."/>
+            <change action="create" path="docs/api.xml" reason="Swagger-lite registry of endpoints/requests/responses/status codes; verified against artisan route:list (only /up, /, storage routes exist)."/>
+            <change action="edit" path="AGENTS.md" reason="Documentation map now lists memory.xml and api.xml at user's explicit request."/>
+            <change action="edit" path="docs/project-architecture.xml" reason="Docs layout entries and changeLog updated."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-25" author="assistant" task="user request: ingest todo-2 business spec into memory">
+        <summary>Linked docs/memory.xml to docs/instructions/todo-2.xml as the canonical (draft) business workflow spec; avoided full re-summary per user's drift concern.</summary>
+        <changes>
+            <change action="edit" path="docs/memory.xml" reason="Identity/type/target-market/metadata from todo-2, core principles mirrored, businessProcesses converted to specRef-linked entries with codeStatus+gaps, glossary and compliance sections added, 2026-12-25 decision recorded."/>
+            <change action="edit" path="AGENTS.md" reason="Doc map: memory.xml links-not-summarizes policy; todo-2.xml flagged as draft owner-revised spec, never edit its content."/>
+            <change action="edit" path="docs/project-architecture.xml" reason="Docs entries + changeLog updated."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-25" author="assistant" task="follow-up: owner fixed todo-2.xml">
+        <summary>Owner repaired todo-2.xml well-formedness (ampersands removed/renamed); realigned memory.xml anchors to the renamed module.</summary>
+        <changes>
+            <change action="edit" path="docs/memory.xml" reason="specRef and objective text updated: module 'Warehouse &amp; Inventory' is now named 'Warehouse and Inventory' in todo-2.xml."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-25" author="assistant" task="user request: full 3NF target schema">
+        <summary>Expanded docs/database.mmd from the 5 implemented tables to the complete 3NF target schema derived from todo-2.xml.</summary>
+        <changes>
+            <change action="edit" path="docs/database.mmd" reason="54 entities: IMPLEMENTED section (User, PasswordResetToken, Session, Address, Partnership - mirrors migrations) plus PLANNED sections for Partner Management, Booking, Warehouse and Inventory, Marketplace; static-validated for Mermaid syntax."/>
+            <change action="edit" path="AGENTS.md" reason="Doc map and rule 3 now describe IMPLEMENTED vs PLANNED sections and Mermaid constraints."/>
+            <change action="edit" path="docs/project-architecture.xml" reason="database.mmd entry + changeLog updated."/>
+        </changes>
+    </entry>
+    <entry date="2026-12-25" author="assistant" task="user request: align schema with revised todo-2">
+        <summary>Owner simplified todo-2.xml to a feature-based, branch-centric spec; schema and project memory realigned.</summary>
+        <changes>
+            <change action="edit" path="docs/database.mmd" reason="54 to 39 entities: Partner merged into existing Partnership (partner=partnership), BranchEnablement and Store dissolved into Branch (business_type, own nib/kbli_code, verification per branch), LicensingDocumentHistory/Supplier/ProductCategory/Brand/SymptomCategory/BookingSymptom/BookingReview/ProductReview(+Photo)/ProductCompatibility/WorkStep/ServiceMedia (collapsed to BookingEvidence)/ReturnRequest dropped per simplified spec; marketplace orders and promos now reference branch directly."/>
+            <change action="edit" path="docs/memory.xml" reason="All specRef anchors re-pointed from removed modules/metadata/core_principles to new overview and features elements; validated with xmllint XPath; branch-centric glossary and decisions updated."/>
+            <change action="edit" path="docs/project-architecture.xml" reason="database.mmd entry and changeLog updated."/>
+        </changes>
+    </entry>
+</log>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  API registry for ServiceRideBackend — lightweight, hand-maintained alternative to Swagger.
+  Scope per endpoint: URL/method, auth, request, response, status codes.
+  RULE: whenever a route is added/changed/removed, update <endpoints> here AND append to <changeLog>.
+  Verified against `php artisan route:list` on 2026-12-24.
+-->
+<api project="ServiceRideBackend" version="0.0.0" status="pre-API">
+
+    <conventions>
+        <baseUrl source="APP_URL env" example="http://localhost:8000"/>
+        <prefix>API routes are expected under /api/* — routes/api.php does NOT exist yet and bootstrap/app.php registers no api route file.</prefix>
+        <contentNegotiation>JSON is rendered for requests matching api/* or sending Accept: application/json (shouldRenderJsonWhen in bootstrap/app.php). Error responses follow that rule automatically.</contentNegotiation>
+        <auth>Only the Laravel session 'web' guard exists (config/auth.php). No token/OAuth scheme is implemented yet.</auth>
+        <responseEnvelope>Not defined yet — first real endpoint must establish it and be recorded here.</responseEnvelope>
+    </conventions>
+
+    <endpoints>
+        <endpoint method="GET" path="/up" auth="none" audience="infrastructure" status="available">
+            <description>Framework health check (registered via withRouting(health: '/up') in bootstrap/app.php; handler Illuminate\Foundation\Http\HealthCheck).</description>
+            <request>
+                <header name="Accept" required="false" note="application/json switches the body from HTML to JSON."/>
+            </request>
+            <responses>
+                <response code="200" contentType="application/json" when="Accept: application/json and checks pass">
+                    <example>{"status":"up"}</example>
+                </response>
+                <response code="500" contentType="application/json" when="a DiagnosingHealth listener throws and APP_DEBUG=false">
+                    <example>{"status":"down"}</example>
+                    <note>The exception message is not exposed in the JSON body; it is reported to the log.</note>
+                </response>
+                <response code="200|500" contentType="text/html" when="no JSON negotiation">Renders the built-in health-up blade view.</response>
+            </responses>
+        </endpoint>
+
+        <endpoint method="GET" path="/" auth="none" audience="web-only" status="available">
+            <description>Stock welcome page (closure in routes/web.php returning view('welcome')). Not part of the future API surface; will likely be removed once /api routes land.</description>
+            <responses>
+                <response code="200" contentType="text/html">resources/views/welcome.blade.php</response>
+            </responses>
+        </endpoint>
+
+        <endpoint method="GET|PUT" path="/storage/{path}" auth="none" audience="framework-internal" status="available">
+            <description>Laravel local-disk file routes (FilesystemServiceProvider). GET serves stored files; PUT is the test-only upload route. Listed for completeness — not application endpoints.</description>
+        </endpoint>
+    </endpoints>
+
+    <planned>
+        <note>No business endpoints are implemented yet. The first feature slices implied by docs/memory.xml are account lifecycle (register/verify) and partnership CRUD. Each new endpoint gets an &lt;endpoint&gt; block here with method, path, auth, request fields, response examples, and status codes.</note>
+    </planned>
+
+    <statusCodes>
+        <code value="200" meaning="OK — successful read/update."/>
+        <code value="201" meaning="Created — successful resource creation (to be used by future POST endpoints)."/>
+        <code value="401" meaning="Unauthenticated — session guard guest hitting a protected route."/>
+        <code value="403" meaning="Forbidden — authenticated but not allowed (policies; none defined yet)."/>
+        <code value="404" meaning="Not Found — unknown route or missing model (404 after ModelNotFoundException)."/>
+        <code value="405" meaning="Method Not Allowed."/>
+        <code value="422" meaning="Validation error — Laravel ValidationException JSON bag {message, errors}."/>
+        <code value="429" meaning="Too Many Requests — rate limiter (none configured yet)."/>
+        <code value="500" meaning="Server error — details hidden unless APP_DEBUG=true."/>
+    </statusCodes>
+
+    <changeLog>
+        <entry date="2026-12-24" summary="Registry created. Documented the only live endpoints (/ up, /, storage routes) verified via artisan route:list and framework source; no /api/* routes exist yet."/>
+    </changeLog>
+</api>
