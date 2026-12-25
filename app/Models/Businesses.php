@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\BusinessePermitTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -9,24 +10,14 @@ class Businesses extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = [
-        'slug',
-        'name',
-        'desc',
-        'phone_number',
-        'province_id',
-        'city_id',
-        'full_address',
-        'longitude',
-        'latitude',
-        'postal_code',
-        'opening_hours',
-    ];
+    protected $guarded = ["id", "created_at", "updated_at", "deleted_at"];
 
     protected function casts(): array
     {
         return [
             'opening_hours' => 'array',
+            'permit_snapshots' => 'array',
+            'permit_status' => BusinessePermitTypeEnum::class,
         ];
     }
 }
