@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class UserAddress extends Model
+{
+    protected $fillable = [
+        'name',
+        'province_id',
+        'city_id',
+        'full_address',
+        'latitude',
+        'longtitude',
+        'user_id',
+    ];
+
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
