@@ -391,4 +391,20 @@
         <verification>php -l clean on all four resources and three controllers; php artisan test: 20 passed / 122 assertions / 0 failed - byte-identical response shapes proven by the unchanged contract assertions; xmllint on docs XML files. api.xml needed no update because the wire format did not change.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T14:30:00+07:00" author="assistant" task="alternating-author attribution convention">
+        <summary>
+            AGENTS.md Git Commits now defines Attribution as alternating authorship instead of trailer
+            text: owner-led commits are fully the owner's; assistant-led commits carry author
+            Qwen-Coder &lt;qwen-coder@alibabacloud.com&gt; with the owner still as committer, so GitHub
+            contributor stats credit both people proportionally with no Co-authored-by line shown on
+            any commit. The Qwen Code auto-trailer feature was switched off via user setting
+            general.gitCoAuthor.commit=false (applies from the next session; this unpushed commit was
+            rewritten via commit-tree to drop the trailer that the still-running session had appended).
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="Attribution bullet rewritten to the alternating-author convention, trailers explicitly absent."/>
+        </changes>
+        <verification>git log -1 shows author Qwen-Coder, committer Rovino Ramadhani, message with zero Co-authored-by lines; xmllint on docs XML.</verification>
+    </entry>
+
 </log>
