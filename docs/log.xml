@@ -303,4 +303,38 @@
         <verification>xmllint --noout on all four docs XML files; no code changed so the test suite result stands. Spot-check: grep for handler=, class=, Controller@ in api.xml returns nothing.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T10:30:00+07:00" author="assistant" task="public auth endpoints with per-IP throttle">
+        <summary>
+            Owner requested four public auth endpoints, each rate limited to 5 attempts per minute
+            per IP (inline throttle:5,1, 429 JSON): POST /api/register (individual signup using the
+            long-stubbed AuthController@registerUser + existing AuthRegisterUserRequest; queues the
+            verify_email link), POST /api/login (individual only), POST /api/forgot-password (issue
+            reset link for ANY account type, reply always identical to prevent enumeration), and
+            POST /api/business/{slug}/login — business sessions are strictly per-business under the
+            /business/{slug}/ prefix so they never mix with user login; the endpoint validates slug,
+            credentials, gate (blocked/unverified 403), business-account flag and membership, then
+            returns the token plus business role. Login tokens: Passport personal access (RS256 JWT,
+            15d, no refresh by owner choice); business tokens named business-{slug} without OAuth
+            scopes — league rejects ':' and dynamic scopes are unregistrable, so membership is
+            re-checked per request. Fixes: UserService::store no longer writes a nonexistent uuid
+            column (would fatal every registration).
+        </summary>
+        <changes>
+            <change action="edit" path="app/Http/Controllers/AuthController.php" reason="registerUser implemented; loginUser and forgotPassword added; full PHPDoc contracts."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="New login(slug) method with the 401/403/404/422 branch tree and business context response."/>
+            <change action="create" path="app/Http/Requests/AuthLoginRequest.php" reason="Generated; email + password required, no min at login on purpose; authorize true."/>
+            <change action="create" path="app/Http/Requests/ForgotPasswordRequest.php" reason="Generated; email-only request."/>
+            <change action="edit" path="app/Services/UserService.php" reason="store() uuid write removed (users table has no uuid column); findByEmail, verifyCredentials and loginGate added; store documented."/>
+            <change action="edit" path="app/Services/BusinessService.php" reason="findBySlug and membership(user, business) read methods added."/>
+            <change action="edit" path="routes/api.php" reason="Four new routes, all middleware throttle:5,1; slug path constraint."/>
+            <change action="edit" path="lang/en/auth.php" reason="register.*, login.* (success/email_unverified/blocked/use_business_login/not_business_account/unknown_business/not_member) and forgot_password.sent keys."/>
+            <change action="edit" path="lang/id/auth.php" reason="Indonesian equivalents for the same keys."/>
+            <change action="create" path="tests/Feature/AuthFlowTest.php" reason="Seven E2E tests; setUp creates the Passport personal access client (createToken requires one)."/>
+            <change action="edit" path="docs/api.xml" reason="Four new swagger-style endpoint entries incl. 429 examples; auth-login documents the Bearer usage."/>
+            <change action="edit" path="docs/architecture.xml" reason="AuthController/BusinessController/UserService/BusinessService/routes/tests lines refreshed; two new request files registered."/>
+            <change action="edit" path="docs/memory.xml" reason="2026-12-26 defer decision marked superseded; new auth/token-strategy decision; currentState and pending updated (personal access client needed in real env, change-email issuer still missing, id/validation gap)."/>
+        </changes>
+        <verification>php artisan test: 16 passed / 100 assertions / 0 failed on sqlite in-memory (register+verify wiring, login branches, business membership matrix, anti-enumeration, 6th request = 429); php -l clean on all changed PHP files; route:list shows the four new routes. Not covered: real-environment login needs the personal access client created first (passport:client --personal) — flagged in pending; pgsql behavior untested. Commits split feat/test/docs per convention.</verification>
+    </entry>
+
 </log>

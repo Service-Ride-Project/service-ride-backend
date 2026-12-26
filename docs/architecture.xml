@@ -43,15 +43,15 @@
         </path>
 
         <path value="app/Services/" purpose="Thin controller-model bridges: plain return values, no ValidationException or i18n strings; each owns its model's queries.">
-            <file name="UserService.php" class="App\Services\UserService" summary="store(name, email, password) creates a user; markEmailVerified, updatePassword and changeEmail apply verified-token writes (status Pending to Verified, never touching Blocked)."/>
-            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (is_business_account=true) + business + OWNER employee_business link and returns the three models; employeeLink(user) reads the pivot with business preloaded."/>
+            <file name="UserService.php" class="App\Services\UserService" summary="Account writes and auth reads on users: store (no uuid column — plain create), findByEmail, verifyCredentials (silent null on any mismatch), loginGate ('blocked' before 'unverified' or null), markEmailVerified, updatePassword, changeEmail."/>
+            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (is_business_account=true) + business + OWNER employee_business link and returns the three models; employeeLink(user), findBySlug(slug) and membership(user, business) read the business side."/>
             <file name="VerificationCodeService.php" class="App\Services\VerificationCodeService" summary="Re-created 2026-12-27 as exclusive owner of verification_code queries: find(uuid, purpose) loads a record with user attached; consume(code) atomically flips unused+unexpired to used (conditional UPDATE, race-safe)."/>
         </path>
 
         <path value="app/Http/Controllers/" purpose="HTTP layer (thin; early stage).">
             <file name="Controller.php" class="App\Http\Controllers\Controller" summary="Empty base controller."/>
-            <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="registerUser() is an empty stub — API auth wiring deliberately deferred (see docs/memory.xml decision 2026-12-26)."/>
-            <file name="BusinessController.php" class="App\Http\Controllers\BusinessController" summary="register(BusinessRegisterRequest, BusinessService): partner self-registration endpoint; 201 with ids/slug plus queued verify_email link, logs and returns 500 on transaction failure."/>
+            <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="Individual-account auth (all public, throttle 5/min): registerUser (creates user, queues verify link, 201), loginUser (bearer JWT via PAT, rejects unverified/blocked/business accounts), forgotPassword (link queued only if email exists, neutral reply)."/>
+            <file name="BusinessController.php" class="App\Http\Controllers\BusinessController" summary="register: partner self-registration, 201 with ids/slug plus queued verify_email link, 500 on transaction failure; login(slug): business-member sign-in tied to one business (membership + role returned, token named business-{slug}, 401/403/404/422 branches)."/>
             <file name="VerificationController.php" class="App\Http\Controllers\VerificationController" summary="Consumes magic-link tokens (all public POST, token in body): verifyEmail (profile individual/business_owner/business_employee, queues welcome for owners), checkToken (pre-check any purpose), resetPassword, confirmChangeEmail; each write is a race-safe consume+update transaction; handles Laravel-13 int-typed timestamp cast defensively."/>
         </path>
 
@@ -60,6 +60,8 @@
             <file name="BusinessRegisterRequest.php" class="App\Http\Requests\BusinessRegisterRequest" summary="Rules for POST api/business/register: owner account fields + nested business.* profile (see docs/api.xml contract)."/>
             <file name="VerificationTokenRequest.php" class="App\Http\Requests\VerificationTokenRequest" summary="token required|string|size:36; shared by verify/email, verify/check and change-email/confirm."/>
             <file name="ForgotPasswordResetRequest.php" class="App\Http\Requests\ForgotPasswordResetRequest" summary="token + password min:8 confirmed + password_confirmation same:password for api/forgot-password/reset."/>
+            <file name="AuthLoginRequest.php" class="App\Http\Requests\AuthLoginRequest" summary="email + password required (no min on password at login); shared by /api/login and /api/business/{slug}/login."/>
+            <file name="ForgotPasswordRequest.php" class="App\Http\Requests\ForgotPasswordRequest" summary="email required for POST /api/forgot-password."/>
         </path>
 
         <path value="app/Jobs/" purpose="Queued jobs.">
@@ -110,7 +112,7 @@
 
         <path value="routes/" purpose="Route definitions.">
             <file name="web.php" summary="GET / welcome view; dev-only GET /dev/email-preview/verification-code (404 in production, renders the mailable without a DB)."/>
-            <file name="api.php" summary="Public POSTs: /business/register (BusinessController@register) plus magic-link consumers /verify/email, /verify/check, /forgot-password/reset, /change-email/confirm (VerificationController); GET /user (auth:api passport); the API surface grows here."/>
+            <file name="api.php" summary="Public POSTs throttled 5/min/IP: /register, /login, /forgot-password (AuthController), /business/{slug}/login (BusinessController@login); public POSTs without throttle yet: /business/register plus magic-link consumers /verify/email, /verify/check, /forgot-password/reset, /change-email/confirm (VerificationController); GET /user (auth:api passport)."/>
             <file name="console.php" summary="Closure-based commands (default inspire)."/>
         </path>
 
@@ -140,6 +142,7 @@
 
         <path value="tests/" purpose="PHPUnit suites.">
             <file name="Feature/VerificationFlowTest.php" summary="Seven E2E tests on sqlite in-memory: verify-email happy/expired/reused, owner queues welcome, employee queues nothing, forgot-password check+reset, change-email payload adoption, registration queues verify link."/>
+            <file name="Feature/AuthFlowTest.php" summary="Seven E2E tests for the auth endpoints (personal access client created in setUp): register + duplicate email, login success/wrong-credentials/unverified/blocked/business-account, business login by slug incl. stranger/non-business/unknown-slug, forgot-password anti-enumeration, throttle 429 on the sixth hit."/>
             <file name="Feature/ExampleTest.php, Unit/ExampleTest.php" summary="Skeleton tests."/>
         </path>
     </layout>

@@ -105,4 +105,93 @@
         </response>
     </endpoint>
 
+    <endpoint id="auth-register" method="POST" path="/api/register"
+              auth="public" status="implemented">
+        <summary>Create an individual (non-business) account. A verification email with a magic link is sent immediately; the account can only log in after that link is used. Rate limited: 5 requests per minute per IP.</summary>
+        <request content-type="application/json">
+            <field name="name"                  type="string" required="true" constraints="max 255" example="Rovino"/>
+            <field name="email"                 type="string" required="true" format="email" constraints="max 255; must not be registered yet" example="rovino@example.test"/>
+            <field name="password"              type="string" required="true" constraints="min 8; must equal password_confirmation" example="password123"/>
+            <field name="password_confirmation" type="string" required="true" constraints="min 8" example="password123"/>
+        </request>
+        <response status="201" summary="account created and verification email queued">
+            {"message": "Account created. A verification link has been sent to your email.", "data": {"user_id": 1}}
+        </response>
+        <response status="422" summary="validation failed; errors keyed by field">
+            {"message": "The given data was invalid.", "errors": {"email": ["The email has already been taken."]}}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min/IP)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="auth-login" method="POST" path="/api/login"
+              auth="public" status="implemented">
+        <summary>Log in an individual account and receive a Passport bearer token (RS256 JWT, valid 15 days; send it as Authorization: Bearer on protected calls). Business accounts are rejected here and must use POST /api/business/{slug}/login. Rate limited: 5 requests per minute per IP.</summary>
+        <request content-type="application/json">
+            <field name="email"    type="string" required="true" format="email" example="rovino@example.test"/>
+            <field name="password" type="string" required="true" constraints="plain-text login password (no min rule on purpose)" example="password123"/>
+        </request>
+        <response status="200" summary="token issued">
+            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}}}
+        </response>
+        <response status="401" summary="unknown email or wrong password (same generic message for both)">
+            {"message": "These credentials do not match our records."}
+        </response>
+        <response status="403" summary="account blocked, or email not verified yet (use the emailed link first)">
+            {"message": "Your email address is not verified yet. Check your inbox for the verification link."}
+        </response>
+        <response status="422" summary="validation failed, or this is a business account and the business login endpoint must be used instead">
+            {"message": "This is a business account. Sign in through the business login page instead."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min/IP)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="business-login" method="POST" path="/api/business/{slug}/login"
+              auth="public" status="implemented">
+        <summary>Log in as a member (any role) of the business identified by slug — the same URL shape the business welcome email points to ({frontend}/business/{slug}/login). The bearer token represents this business session context; business endpoints re-check membership per request. Rate limited: 5 requests per minute per IP.</summary>
+        <request content-type="application/json">
+            <field name="slug"     type="string" required="true" in="path" constraints="business slug; letters, digits, dash" example="bengkit-berkah-Ab12Cd34Ef"/>
+            <field name="email"    type="string" required="true" format="email" example="rovino@example.test"/>
+            <field name="password" type="string" required="true" example="password123"/>
+        </request>
+        <response status="200" summary="token issued with the business context (data.business.role: OWNER | OPERATIONS | MECHANIC | DRIVER | WAREHOUSE)">
+            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}, "business": {"business_id": 1, "name": "Bengkit Berkah", "slug": "bengkit-berkah-Ab12Cd34Ef", "role": "OWNER"}}}
+        </response>
+        <response status="401" summary="unknown email or wrong password">
+            {"message": "These credentials do not match our records."}
+        </response>
+        <response status="403" summary="blocked / email unverified / account is not a member of that business">
+            {"message": "This account is not a member of that business."}
+        </response>
+        <response status="404" summary="no business with that slug">
+            {"message": "Business not found."}
+        </response>
+        <response status="422" summary="validation failed, or the account is an individual account that must use POST /api/login">
+            {"message": "This account is not a business account."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min/IP)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="forgot-password" method="POST" path="/api/forgot-password"
+              auth="public" status="implemented">
+        <summary>Request a password-reset magic link; works for individual and business accounts alike. The reply is identical whether or not the email exists (no account enumeration). Reset links expire in 60 minutes and are single-use; complete the flow via /api/verify/check then /api/forgot-password/reset. Rate limited: 5 requests per minute per IP.</summary>
+        <request content-type="application/json">
+            <field name="email" type="string" required="true" format="email" constraints="max 255" example="rovino@example.test"/>
+        </request>
+        <response status="200" summary="always returned; a reset link is emailed only when the address is registered">
+            {"message": "If that email is registered, a password reset link has been sent."}
+        </response>
+        <response status="422" summary="validation failed; errors keyed by field">
+            {"message": "The given data was invalid.", "errors": {"email": ["The email field is required."]}}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min/IP)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
 </api>
