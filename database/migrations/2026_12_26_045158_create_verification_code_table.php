@@ -13,6 +13,7 @@ return new class extends Migration {
             $table->foreignId('user_id')->constrained('users');
             $table->boolean('used')->default(false);
             $table->enum('for', ['verify_email', 'forgot_password', 'change_email']);
+            $table->string('payload')->nullable();
             $table->timestamp('expires_at');
             $table->timestamps();
         });

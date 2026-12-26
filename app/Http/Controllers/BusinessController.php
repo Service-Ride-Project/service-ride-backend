@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\BusinessRegisterRequest;
+use App\Jobs\SendVerificationCodeJob;
 use App\Services\BusinessService;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
@@ -28,6 +30,7 @@ class BusinessController extends Controller
      *        Owns the Businesses/EmployeeBusiness registration transaction.
      * @return \Illuminate\Http\JsonResponse
      *         201 with message and {user_id, business_id, slug} on success;
+     *         the verify_email magic-link email is queued for the owner.
      *         500 with a generic failure message when the transaction fails.
      */
     public function register(BusinessRegisterRequest $request, BusinessService $businessService)
@@ -48,6 +51,8 @@ class BusinessController extends Controller
                 'message' => __('business.registration.failed'),
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
+
+        SendVerificationCodeJob::dispatch($user, VerificationCodeForEnum::VERIFY_MAIL);
 
         return response()->json([
             'message' => __('business.registration.success'),

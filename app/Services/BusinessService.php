@@ -29,7 +29,8 @@ class BusinessService
      * @param array{name: string, email: string, password: string} $dataUser
      *        Owner account data: display name, email (must be unique), and
      *        plain-text password, hashed with Hash::make before storage.
-     *        No key may be missing or null.
+     *        No key may be missing or null. The created account is flagged
+     *        is_business_account automatically.
      * @param array{name: string, desc: ?string, logo: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
      *        Business profile data: name (also seeds the unique slug),
      *        optional description and logo path, province/city identifiers
@@ -54,6 +55,7 @@ class BusinessService
                 'name' => $dataUser['name'],
                 'email' => $dataUser['email'],
                 'password' => Hash::make($dataUser['password']),
+                'is_business_account' => true,
             ]);
 
             $business = Businesses::create([
@@ -71,7 +73,7 @@ class BusinessService
 
             $employee = EmployeeBusiness::create([
                 'user_id' => $user->id,
-                'business_id' => $business->id,
+                'businesses_id' => $business->id,
                 'role' => EmployeeBusinessEnum::OWNER,
             ]);
 
@@ -86,6 +88,22 @@ class BusinessService
             DB::rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * The business employment link of a user, with the business preloaded.
+     *
+     * @param \App\Models\User $user The account to look up.
+     * @return \App\Models\EmployeeBusiness|null The pivot row (role cast to
+     *         EmployeeBusinessEnum, `businesses` relation loaded) or null when
+     *         the user is not linked to any business.
+     */
+    public function employeeLink(User $user): ?EmployeeBusiness
+    {
+        return EmployeeBusiness::query()
+            ->with('businesses')
+            ->where('user_id', $user->id)
+            ->first();
     }
 
 

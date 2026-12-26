@@ -33,11 +33,16 @@ class SendVerificationCodeJob implements ShouldQueue
      *        Selects the magic-link path and the expiry window.
      * @param string|null $email Explicit delivery address; defaults to the
      *        user's current email. Only the CHANGE_EMAIL flow should differ.
+     * @param string|null $payload Optional value stored with the record.
+     *        CHANGE_EMAIL passes the NEW email address so the confirmation
+     *        endpoint knows which address to adopt; other purposes leave it
+     *        null.
      */
     public function __construct(
         public User $user,
         public VerificationCodeForEnum $for,
         public ?string $email = null,
+        public ?string $payload = null,
     ) {
     }
 
@@ -66,6 +71,7 @@ class SendVerificationCodeJob implements ShouldQueue
         $verificationCode->user()->associate($this->user);
         $verificationCode->uuid = (string) Str::uuid7();
         $verificationCode->for = $this->for->value;
+        $verificationCode->payload = $this->payload;
         $verificationCode->expires_at = now()->addMinutes($ttlMinutes);
         $verificationCode->save();
 

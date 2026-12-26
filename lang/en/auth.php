@@ -17,4 +17,15 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
 
+    'verification' => [
+        'invalid_token' => 'The verification link is not valid.',
+        'used_token' => 'This verification link has already been used.',
+        'expired_token' => 'This verification link has expired. Request a new one.',
+        'token_valid' => 'The verification link is valid.',
+        'email_verified' => 'Email verified successfully. You can log in now.',
+        'password_reset' => 'Password updated successfully. You can log in with your new password.',
+        'email_changed' => 'Email address changed successfully.',
+        'failed' => 'Verification failed. Please try again.',
+    ],
+
 ];
