@@ -13,12 +13,15 @@ return [
 
     'login' => [
         'success' => 'Berhasil login.',
-        'email_unverified' => 'Alamat email Anda belum diverifikasi. Periksa kotak masuk Anda untuk tautan verifikasi.',
         'blocked' => 'Akun ini telah diblokir.',
         'use_business_login' => 'Ini adalah akun bisnis. Masuk melalui halaman login bisnis terkait.',
         'not_business_account' => 'Akun ini bukan akun bisnis.',
         'unknown_business' => 'Bisnis tidak ditemukan.',
         'not_member' => 'Akun ini bukan anggota dari bisnis tersebut.',
+    ],
+
+    'logout' => [
+        'success' => 'Berhasil logout.',
     ],
 
     'forgot_password' => [
@@ -30,7 +33,9 @@ return [
         'used_token' => 'Tautan verifikasi ini sudah pernah digunakan.',
         'expired_token' => 'Tautan verifikasi ini sudah kedaluwarsa. Minta tautan baru.',
         'token_valid' => 'Tautan verifikasi valid.',
-        'email_verified' => 'Email berhasil diverifikasi. Silakan login sekarang.',
+        'email_verified' => 'Email berhasil diverifikasi.',
+        'resent' => 'Tautan verifikasi baru telah dikirim ke email Anda.',
+        'already_verified' => 'Alamat email Anda sudah terverifikasi.',
         'password_reset' => 'Kata sandi berhasil diperbarui. Silakan login dengan kata sandi baru.',
         'email_changed' => 'Alamat email berhasil diubah.',
         'failed' => 'Verifikasi gagal. Silakan coba lagi.',

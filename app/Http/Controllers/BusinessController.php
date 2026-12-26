@@ -85,10 +85,11 @@ class BusinessController extends Controller
      * @param UserService $users Credential verification and login gating.
      * @param BusinessService $businessService Business lookup and membership.
      * @return JsonResponse 200 with data.access_token (RS256 JWT, 15-day
-     *         expiry), token_type Bearer, expires_in seconds, data.user and
-     *         data.business {business_id, name, slug, role}; 401 on any
-     *         credential mismatch; 403 when blocked, unverified, or not a
-     *         member of this business; 404 when the slug matches no
+     *         expiry), token_type Bearer, expires_in seconds,
+     *         data.not_verified_email (true when the email still needs
+     *         verification), data.user and data.business {business_id, name,
+     *         slug, role}; 401 on any credential mismatch; 403 when blocked
+     *         or not a member of this business; 404 when the slug matches no
      *         business; 422 when the account is not a business account;
      *         429 when rate limited.
      */
@@ -114,11 +115,6 @@ class BusinessController extends Controller
                 'message' => __('auth.login.blocked'),
             ], Response::HTTP_FORBIDDEN);
         }
-        if ($gate === 'unverified') {
-            return response()->json([
-                'message' => __('auth.login.email_unverified'),
-            ], Response::HTTP_FORBIDDEN);
-        }
 
         if (!$user->is_business_account) {
             return response()->json([
@@ -141,6 +137,7 @@ class BusinessController extends Controller
                 'access_token' => $token->accessToken,
                 'token_type' => 'Bearer',
                 'expires_in' => $token->expiresIn,
+                'not_verified_email' => $gate === 'unverified',
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,

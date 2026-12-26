@@ -24,12 +24,15 @@ return [
 
     'login' => [
         'success' => 'Logged in successfully.',
-        'email_unverified' => 'Your email address is not verified yet. Check your inbox for the verification link.',
         'blocked' => 'This account has been blocked.',
         'use_business_login' => 'This is a business account. Sign in through the business login page instead.',
         'not_business_account' => 'This account is not a business account.',
         'unknown_business' => 'Business not found.',
         'not_member' => 'This account is not a member of that business.',
+    ],
+
+    'logout' => [
+        'success' => 'Logged out successfully.',
     ],
 
     'forgot_password' => [
@@ -41,7 +44,9 @@ return [
         'used_token' => 'This verification link has already been used.',
         'expired_token' => 'This verification link has expired. Request a new one.',
         'token_valid' => 'The verification link is valid.',
-        'email_verified' => 'Email verified successfully. You can log in now.',
+        'email_verified' => 'Email verified successfully.',
+        'resent' => 'A new verification link has been sent to your email.',
+        'already_verified' => 'Your email address is already verified.',
         'password_reset' => 'Password updated successfully. You can log in with your new password.',
         'email_changed' => 'Email address changed successfully.',
         'failed' => 'Verification failed. Please try again.',

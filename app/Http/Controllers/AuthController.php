@@ -8,22 +8,27 @@ use App\Http\Requests\AuthRegisterUserRequest;
 use App\Http\Requests\ForgotPasswordRequest;
 use App\Jobs\SendVerificationCodeJob;
 use App\Services\UserService;
+use App\Services\VerificationCodeService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Laravel\Passport\AccessToken;
 use Throwable;
 
 /**
  * Public authentication endpoints for individual (non-business) accounts.
  *
- * All routes are throttle-guarded (5 requests/minute/IP) at the route file.
+ * All routes are throttle-guarded (5 requests/minute) at the route file.
  */
 class AuthController extends Controller
 {
     /**
      * Register an individual user account.
      *
-     * Persists the account then queues a verify_email magic-link email; the
-     * account cannot log in until that link is used (VerificationController).
+     * Persists the account then queues a verify_email magic-link email. The
+     * account may already log in before verifying; the login response then
+     * carries not_verified_email = true so the client can route the user to
+     * the resend-verification screen.
      *
      * @param AuthRegisterUserRequest $request Validated name, unique email and
      *        confirmed password.
@@ -61,14 +66,17 @@ class AuthController extends Controller
      *
      * Business accounts are rejected here; they authenticate through their
      * per-business endpoint instead, keeping the two session types separate.
+     * Unverified-email accounts log in successfully but receive
+     * not_verified_email = true; only Blocked accounts are refused.
      *
      * @param AuthLoginRequest $request Email + plain-text password pair.
      * @param UserService $users Credential verification and login gating.
      * @return JsonResponse 200 with data.access_token (RS256 JWT, 15-day
-     *         expiry), token_type Bearer, expires_in seconds and data.user
-     *         {id, name, email}; 401 on any credential mismatch (message
-     *         identical for unknown email and wrong password); 403 when the
-     *         account is blocked or its email is unverified; 422 when the
+     *         expiry), token_type Bearer, expires_in seconds,
+     *         data.not_verified_email (true when the email still needs
+     *         verification) and data.user {id, name, email}; 401 on any
+     *         credential mismatch (message identical for unknown email and
+     *         wrong password); 403 when the account is blocked; 422 when the
      *         account is a business account and must use
      *         POST /api/business/{slug}/login; 429 when rate limited.
      */
@@ -87,11 +95,6 @@ class AuthController extends Controller
                 'message' => __('auth.login.blocked'),
             ], Response::HTTP_FORBIDDEN);
         }
-        if ($gate === 'unverified') {
-            return response()->json([
-                'message' => __('auth.login.email_unverified'),
-            ], Response::HTTP_FORBIDDEN);
-        }
 
         if ($user->is_business_account) {
             return response()->json([
@@ -107,6 +110,7 @@ class AuthController extends Controller
                 'access_token' => $token->accessToken,
                 'token_type' => 'Bearer',
                 'expires_in' => $token->expiresIn,
+                'not_verified_email' => $gate === 'unverified',
                 'user' => [
                     'id' => $user->id,
                     'name' => $user->name,
@@ -138,6 +142,69 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => __('auth.forgot_password.sent'),
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Revoke the access token used for this request (logout).
+     *
+     * Works for any authenticated account, verified or not: logging out is
+     * never blocked. Only the presented token is revoked, so the same user
+     * stays signed in on other devices.
+     *
+     * @param Request $request Authenticated via the passport guard.
+     * @return JsonResponse 200 with a confirmation message; 401 when no
+     *         valid bearer token was presented; 429 when rate limited.
+     */
+    public function logout(Request $request): JsonResponse
+    {
+        $token = $request->user()->currentAccessToken();
+        if ($token instanceof AccessToken) {
+            $token->revoke();
+        }
+
+        return response()->json([
+            'message' => __('auth.logout.success'),
+        ], Response::HTTP_OK);
+    }
+
+    /**
+     * Send a fresh verify_email magic link to the signed-in account.
+     *
+     * For accounts stuck on the resend-verification screen (lost or expired
+     * link): every pending verify_email link is invalidated first, so only
+     * the newest email works.
+     *
+     * @param Request $request Authenticated via the passport guard.
+     * @param VerificationCodeService $verificationCodes Pending-link invalidation.
+     * @return JsonResponse 200 with a sent confirmation when a new link was
+     *         queued; 422 when the email is already verified; 401 without a
+     *         valid token; 429 when rate limited; 500 generic message when
+     *         invalidation or queueing fails (no new link sent).
+     */
+    public function resendVerificationEmail(Request $request, VerificationCodeService $verificationCodes): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->email_verified_at !== null) {
+            return response()->json([
+                'message' => __('auth.verification.already_verified'),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        try {
+            $verificationCodes->invalidatePending($user, VerificationCodeForEnum::VERIFY_MAIL);
+            SendVerificationCodeJob::dispatch($user, VerificationCodeForEnum::VERIFY_MAIL);
+        } catch (Throwable $e) {
+            report($e);
+
+            return response()->json([
+                'message' => __('auth.verification.failed'),
+            ], Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        return response()->json([
+            'message' => __('auth.verification.resent'),
         ], Response::HTTP_OK);
     }
 }

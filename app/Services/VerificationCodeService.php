@@ -48,4 +48,23 @@ class VerificationCodeService
             ->where('expires_at', '>', now())
             ->update(['used' => true, 'updated_at' => now()]) === 1;
     }
+
+    /**
+     * Invalidates every pending (unused) record of one purpose for a user.
+     *
+     * Used before re-issuing a link so exactly one emailed link can still
+     * work. Already-used and naturally-expired rows are left untouched.
+     *
+     * @param \App\Models\User $user The account whose links are revoked.
+     * @param VerificationCodeForEnum $for Only this purpose is invalidated.
+     * @return int Number of records flipped to used.
+     */
+    public function invalidatePending(\App\Models\User $user, VerificationCodeForEnum $for): int
+    {
+        return VerificationCode::query()
+            ->where('user_id', $user->id)
+            ->where('for', $for->value)
+            ->where('used', false)
+            ->update(['used' => true, 'updated_at' => now()]);
+    }
 }

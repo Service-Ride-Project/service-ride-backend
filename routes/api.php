@@ -21,6 +21,12 @@ Route::post('/verify/check', [VerificationController::class, 'checkToken']);
 Route::post('/forgot-password/reset', [VerificationController::class, 'resetPassword']);
 Route::post('/change-email/confirm', [VerificationController::class, 'confirmChangeEmail']);
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:api');
+// Authenticated (bearer token required; unverified accounts may still call).
+Route::middleware('auth:api')->group(function (): void {
+    Route::post('/logout', [AuthController::class, 'logout'])->middleware('throttle:5,1');
+    Route::post('/verify/email/resend', [AuthController::class, 'resendVerificationEmail'])->middleware('throttle:5,1');
+
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+});

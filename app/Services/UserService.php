@@ -67,13 +67,15 @@ class UserService
     }
 
     /**
-     * Whether a successfully authenticated user may hold a session.
+     * Post-credential login state of an authenticated user.
      *
      * @param User $user The credential-verified account.
-     * @return string|null 'blocked' when the account status is Blocked,
-     *         'unverified' when its email was never confirmed, or null when
-     *         login may proceed. Blocked is checked first so a blocked
-     *         account never learns it merely missed verification.
+     * @return string|null 'blocked' when the account status is Blocked (the
+     *         only state that must refuse login), 'unverified' when its email
+     *         was never confirmed (login may still proceed; the caller must
+     *         surface not_verified_email), or null when fully cleared.
+     *         Blocked is checked first so a blocked account never learns it
+     *         merely missed verification.
      */
     public function loginGate(User $user): ?string
     {
