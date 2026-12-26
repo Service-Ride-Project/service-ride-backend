@@ -40,8 +40,8 @@
             <file name="EmployeeBusiness.php" class="App\Models\EmployeeBusiness" summary="Pivot model (table employee_business) linking User to Businesses with two belongsTo relations."/>
             <file name="UserAddress.php" class="App\Models\UserAddress" summary="Labeled user address; $fillable includes province_id, city_id, latitude, longtitude (sic, kept spelling), full_address."/>
             <file name="VerificationCode.php" class="App\Models\VerificationCode" summary="One-time verification record (table verification_code): uuid (magic-link token), for, expires_at, used; belongsTo User; code column dropped 2026-12-27."/>
-            <file name="Wallet.php" class="App\Models\Wallet" summary="Balance holder: user_id XOR business_id; both null = platform escrow wallet; hasMany WalletTransaction."/>
-            <file name="WalletTransaction.php" class="App\Models\WalletTransaction" summary="Immutable ledger (topup/withdrawal/purchase/refund/settlement) with amount, fee, balance_after, nullable morph reference and payment method."/>
+            <file name="Wallet.php" class="App\Models\Wallet" summary="Balance holder: unique user_id XOR unique business_id (both null = platform escrow row); hasMany WalletTransaction."/>
+            <file name="WalletTransaction.php" class="App\Models\WalletTransaction" summary="Immutable ledger (topup/withdrawal/purchase/refund/settlement) with amount, fee, balance_after, nullable morph reference, payment method and jsonb meta snapshot (channel, fee rules, payout destination)."/>
             <file name="PaymentMethod.php" class="App\Models\PaymentMethod" summary="Wallet channel (bank/e-money) with independent topup/withdrawal fees (flat|percent) and amount limits."/>
             <file name="Category.php" class="App\Models\Category" summary="Product category, self-referencing parent_id hierarchy, unique slug."/>
             <file name="Product.php" class="App\Models\Product" summary="Marketplace listing (business + category); SoftDeletes; has_variant switch: false = sku+stock on the product, true = sellable unit is the variant (sku optional as group code, variant stock authoritative); status draft|active|archived."/>
@@ -62,13 +62,17 @@
 
         <path value="app/Services/" purpose="Thin controller-model bridges: plain return values, no ValidationException or i18n strings; each owns its model's queries.">
             <file name="UserService.php" class="App\Services\UserService" summary="Account writes and auth reads on users: store (no uuid column — plain create), findByEmail, verifyCredentials (silent null on any mismatch), loginGate ('blocked' before 'unverified' or null), markEmailVerified, updatePassword, changeEmail."/>
-            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (is_business_account=true) + business + OWNER employee_business link and returns the three models; employeeLink(user), findBySlug(slug) and membership(user, business) read the business side."/>
+            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (is_business_account=true) + business + OWNER employee_business link + business wallet and returns the three models; employeeLink(user), findBySlug(slug) and membership(user, business) read the business side."/>
+            <file name="WalletService.php" class="App\Services\WalletService" summary="Exclusive owner of wallets + wallet_transactions: ensureUserWallet (null for business accounts) / ensureBusinessWallet / escrowWallet (firstOrCreate with explicit balance), transactions paging, feeFor (flat|percent), topup (pending row, no credit) and withdraw (row-locked debit of amount+fee, status codes ok/unavailable/below_min/above_max/insufficient for the caller to localize)."/>
+            <file name="PaymentMethodService.php" class="App\Services\PaymentMethodService" summary="Owns payment_methods queries: activeList(?for topup|withdrawal) and findActive(id)."/>
             <file name="VerificationCodeService.php" class="App\Services\VerificationCodeService" summary="Re-created 2026-12-27 as exclusive owner of verification_code queries: find(uuid, purpose) loads a record with user attached; consume(code) atomically flips unused+unexpired to used (conditional UPDATE, race-safe); invalidatePending(user, purpose) revokes all unused links of a purpose (used by resend)."/>
         </path>
 
         <path value="app/Http/Controllers/" purpose="HTTP layer (thin; early stage).">
             <file name="Controller.php" class="App\Http\Controllers\Controller" summary="Empty base controller."/>
-            <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="Individual-account auth (throttle 5/min): registerUser (creates user, queues verify link, 201), loginUser (bearer JWT via PAT; unverified accounts log in with data.not_verified_email=true, blocked 403, business accounts 422), forgotPassword (neutral reply), logout (revokes the AccessToken used for the call — v13 currentAccessToken() is Passport\AccessToken, not the Token model), resendVerificationEmail (auth: invalidates pending verify_email links then queues a fresh one; 422 when already verified)."/>
+            <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="Individual-account auth (throttle 5/min): registerUser (user + personal wallet atomically in one transaction, queues verify link, 201), loginUser (bearer JWT via PAT; unverified accounts log in with data.not_verified_email=true, blocked 403, business accounts 422), forgotPassword (neutral reply), logout (revokes the AccessToken used for the call — v13 currentAccessToken() is Passport\AccessToken, not the Token model), resendVerificationEmail (auth: invalidates pending verify_email links then queues a fresh one; 422 when already verified)."/>
+            <file name="WalletController.php" class="App\Http\Controllers\WalletController" summary="Personal + business wallet endpoints (same four actions each: show, transactions, topup, withdraw under /business/{slug}): personal side 422s business accounts, business side requires OWNER membership (403) and known slug (404); status codes from WalletService map to wallet.* lang messages; writes throttled 5/min."/>
+            <file name="PaymentMethodController.php" class="App\Http\Controllers\PaymentMethodController" summary="index: active channels list with optional ?for=topup|withdrawal filter; read-only."/>
             <file name="BusinessController.php" class="App\Http\Controllers\BusinessController" summary="register: partner self-registration, 201 with ids/slug plus queued verify_email link, 500 on transaction failure; login(slug): business-member sign-in tied to one business (membership + role returned, token named business-{slug}, 401/403/404/422 branches)."/>
             <file name="VerificationController.php" class="App\Http\Controllers\VerificationController" summary="Consumes magic-link tokens (all public POST, token in body): verifyEmail (profile individual/business_owner/business_employee, queues welcome for owners), checkToken (pre-check any purpose), resetPassword, confirmChangeEmail; each write is a race-safe consume+update transaction; handles Laravel-13 int-typed timestamp cast defensively."/>
         </path>
@@ -80,6 +84,8 @@
             <file name="ForgotPasswordResetRequest.php" class="App\Http\Requests\ForgotPasswordResetRequest" summary="token + password min:8 confirmed + password_confirmation same:password for api/forgot-password/reset."/>
             <file name="AuthLoginRequest.php" class="App\Http\Requests\AuthLoginRequest" summary="email + password required (no min on password at login); shared by /api/login and /api/business/{slug}/login."/>
             <file name="ForgotPasswordRequest.php" class="App\Http\Requests\ForgotPasswordRequest" summary="email required for POST /api/forgot-password."/>
+            <file name="WalletTopupRequest.php" class="App\Http\Requests\WalletTopupRequest" summary="payment_method_id integer min:1 + amount numeric 1000..100000000 (channel-specific limits checked by the service)."/>
+            <file name="WalletWithdrawRequest.php" class="App\Http\Requests\WalletWithdrawRequest" summary="topup fields + account_number max 64 + account_name max 100 for withdrawals."/>
         </path>
 
         <path value="app/Http/Resources/" purpose="JsonResource classes holding the repeated response shapes so controllers stay thin.">
@@ -87,6 +93,9 @@
             <file name="BusinessSummaryResource.php" class="App\Http\Resources\BusinessSummaryResource" summary="Shared business block {business_id, name, slug, role} from {business, role}."/>
             <file name="LoginResource.php" class="App\Http\Resources\LoginResource" summary="Payload of both login endpoints: access_token/token_type/expires_in/not_verified_email/user, business block only when the login was business-scoped."/>
             <file name="VerifyEmailResource.php" class="App\Http\Resources\VerifyEmailResource" summary="verify-email payload {profile, business|null}; controllers embed via ->resolve(request) so no extra data wrapper appears."/>
+            <file name="WalletResource.php" class="App\Http\Resources\WalletResource" summary="{wallet_id, owner user|business|platform, balance}."/>
+            <file name="WalletTransactionResource.php" class="App\Http\Resources\WalletTransactionResource" summary="Ledger row with meta snapshot; payment_method block only when the relation is loaded."/>
+            <file name="PaymentMethodResource.php" class="App\Http\Resources\PaymentMethodResource" summary="Channel with direction flags, per-direction fee type/value and min/max limits."/>
         </path>
 
         <path value="app/Jobs/" purpose="Queued jobs.">
@@ -138,7 +147,7 @@
 
         <path value="routes/" purpose="Route definitions.">
             <file name="web.php" summary="GET / welcome view; dev-only GET /dev/email-preview/verification-code (404 in production, renders the mailable without a DB)."/>
-            <file name="api.php" summary="Public POSTs throttled 5/min: /register, /login, /forgot-password (AuthController), /business/{slug}/login (BusinessController@login); public POSTs without throttle yet: /business/register plus magic-link consumers /verify/email, /verify/check, /forgot-password/reset, /change-email/confirm (VerificationController); auth:api group (throttled 5/min): POST /logout, POST /verify/email/resend (AuthController) and GET /user."/>
+            <file name="api.php" summary="Public POSTs throttled 5/min: /register, /login, /forgot-password (AuthController), /business/{slug}/login (BusinessController@login); public POSTs without throttle yet: /business/register plus magic-link consumers /verify/email, /verify/check, /forgot-password/reset, /change-email/confirm (VerificationController); auth:api group: GET/POST /wallet, /wallet/transactions, /wallet/topup, /wallet/withdraw + /business/{slug}/wallet... (WalletController, writes 5/min), GET /payment-methods, POST /logout, POST /verify/email/resend (5/min), GET /user."/>
             <file name="console.php" summary="Closure-based commands (default inspire)."/>
         </path>
 
@@ -149,10 +158,11 @@
         </path>
 
         <path value="lang/" purpose="Translations.">
-            <file name="en/" summary="auth (incl. verification messages), business (enum labels + registration messages), email (verification + business_welcome groups), pagination, passwords, validation."/>
+            <file name="en/" summary="auth (incl. verification messages), business (enum labels + registration messages), email (verification + business_welcome groups), pagination, passwords, validation, wallet (balance/topup/withdrawal/limit messages)."/>
             <file name="id/email.php" summary="Indonesian email strings (verification + business_welcome groups)."/>
             <file name="id/business.php" summary="Indonesian business registration messages and permit_type labels."/>
             <file name="id/auth.php" summary="Indonesian auth defaults + verification messages. Note: id/validation.php still missing, so validation errors render English for id locale (framework fallback en)."/>
+            <file name="id/wallet.php" summary="Indonesian wallet operation messages."/>
         </path>
 
         <path value="public/" purpose="Web entry point (index.php), favicon, robots.txt, logo_square.avif."/>
@@ -170,6 +180,7 @@
             <file name="Feature/VerificationFlowTest.php" summary="Seven E2E tests on sqlite in-memory: verify-email happy/expired/reused, owner queues welcome, employee queues nothing, forgot-password check+reset, change-email payload adoption, registration queues verify link."/>
             <file name="Feature/MarketplaceSchemaTest.php" summary="Two schema proofs: full 18-table marketplace graph persists and reads back (escrow wallet, variant pivot, two-shop order snapshots, morph ledger, courier history) and cart unique rejects duplicate variant lines."/>
             <file name="Feature/AuthFlowTest.php" summary="Ten E2E tests for the auth endpoints (personal access client created in setUp): register + duplicate email, login success/flag/rejections, unverified login allowed with not_verified_email on both endpoints, business login by slug matrix, forgot-password anti-enumeration, throttle 429, logout revocation isolation (guard cache reset via forgetGuards), and resend invalidating pending links."/>
+            <file name="Feature/WalletFlowTest.php" summary="Nine E2E tests: wallet auto-provisioning on both registrations (personal vs business-only), show/topup/history flow with percent fee and pending-only balance, channel direction/limit/method rejections, withdraw debit = amount+fee with overdraft block, business-account 422 on personal routes, OWNER-only business wallet (403/404 + lazy single creation), payment-method listing with for-filter, ledger pagination."/>
             <file name="Feature/ExampleTest.php, Unit/ExampleTest.php" summary="Skeleton tests."/>
         </path>
     </layout>

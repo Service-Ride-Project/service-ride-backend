@@ -194,6 +194,135 @@
         </response>
     </endpoint>
 
+    <endpoint id="wallet-show" method="GET" path="/api/wallet"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Personal wallet of the signed-in regular user; it is provisioned automatically on first call (and at registration). Wallet write actions are rate limited: 5 requests per minute.</summary>
+        <response status="200" summary="current balance; owner is 'user' here, 'business' on the business endpoints">
+            {"message": "Wallet information retrieved.", "data": {"wallet_id": 1, "owner": "user", "balance": "97500.00"}}
+        </response>
+        <response status="401" summary="missing, invalid or expired token">
+            {"message": "Unauthenticated."}
+        </response>
+        <response status="422" summary="caller is a business account; its funds live in the business wallet">
+            {"message": "This account uses a business wallet. Manage funds from the business dashboard."}
+        </response>
+    </endpoint>
+
+    <endpoint id="wallet-transactions" method="GET" path="/api/wallet/transactions"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Newest-first ledger page of the personal wallet. Query params: per_page 1-100 (default 20), standard page param. Each row: type topup|withdrawal|purchase|refund|settlement, positive amount, channel fee, balance after, status pending|success|failed, meta snapshot (channel name/fee; for withdrawals also destination account), payment_method summary, ISO timestamp.</summary>
+        <response status="200" summary="one page of ledger rows plus meta">
+            {"message": "Wallet information retrieved.", "data": [{"id": 3, "uuid": "01a2b345-...", "type": "topup", "amount": "100000.00", "fee": "1000.00", "balance_after": "0.00", "status": "pending", "meta": {"method_name": "VA Bank Test", "fee_type": "percent", "fee_value": "1.00", "account_number": null, "account_name": null}, "payment_method": {"id": 1, "name": "VA Bank Test", "logo": null}, "created_at": "2026-12-27T15:00:00+07:00"}], "meta": {"current_page": 1, "per_page": 20, "total": 1, "last_page": 1}}
+        </response>
+        <response status="401" summary="missing or invalid token"/>
+        <response status="422" summary="business account caller (use the business wallet routes)"/>
+    </endpoint>
+
+    <endpoint id="wallet-topup" method="POST" path="/api/wallet/topup"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Register a pending top-up through a payment channel from /api/payment-methods. The balance does NOT change here; it credits only when the payment is confirmed externally. Rate limited: 5 requests per minute.</summary>
+        <request content-type="application/json">
+            <field name="payment_method_id" type="integer" required="true" constraints="an active channel supporting top-up" example="1"/>
+            <field name="amount" type="number" required="true" constraints="between 1000 and 100000000; channel min/max also applies" example="100000"/>
+        </request>
+        <response status="201" summary="pending ledger row created (see wallet-transactions for its shape)">
+            {"message": "Top-up request created. Complete the payment to finish.", "data": {"id": 3, "uuid": "01a2b345-...", "type": "topup", "amount": "100000.00", "fee": "1000.00", "balance_after": "0.00", "status": "pending"}}
+        </response>
+        <response status="422" summary="validation error, unknown/inactive channel, channel does not support top-up, or amount below/above channel limits (message distinguishes)">
+            {"message": "The amount is below the minimum for the selected payment method."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="wallet-withdraw" method="POST" path="/api/wallet/withdraw"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Request a payout from the personal wallet. The sender bears the fee ON TOP of the amount (total debit = amount + fee; the destination receives the full amount) and the balance is debited immediately while the payout stays pending for processing. Concurrent requests cannot overdraw. Rate limited: 5 requests per minute.</summary>
+        <request content-type="application/json">
+            <field name="payment_method_id" type="integer" required="true" constraints="an active channel supporting withdrawal" example="1"/>
+            <field name="amount" type="number" required="true" constraints="between 1000 and 100000000; channel min/max also applies" example="100000"/>
+            <field name="account_number" type="string" required="true" constraints="max 64" example="1234567890"/>
+            <field name="account_name" type="string" required="true" constraints="max 100" example="Rovino Ramadhani"/>
+        </request>
+        <response status="201" summary="pending payout created, balance already debited (amount + fee)">
+            {"message": "Withdrawal requested. Funds will be transferred to your account.", "data": {"transaction": {"id": 4, "type": "withdrawal", "amount": "100000.00", "fee": "2500.00", "status": "pending", "meta": {"account_number": "1234567890", "account_name": "Rovino Ramadhani"}}, "balance": "97500.00"}}
+        </response>
+        <response status="422" summary="validation error, channel mismatch/limits, or insufficient balance (wallet untouched)">
+            {"message": "Insufficient wallet balance."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="payment-methods-list" method="GET" path="/api/payment-methods"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Active wallet channels for the top-up/withdrawal screens; ?for=topup or ?for=withdrawal narrows by direction (other values list all active). Read-only: managing channels is a future admin function.</summary>
+        <response status="200" summary="each channel with direction support, fee type/value per direction, and min/max limits (null = unset)">
+            {"message": "Wallet information retrieved.", "data": [{"id": 1, "name": "VA Bank Test", "logo": null, "supports_topup": true, "supports_withdrawal": true, "topup_fee_type": "percent", "topup_fee_value": "1.00", "withdrawal_fee_type": "flat", "withdrawal_fee_value": "2500.00", "min_topup": null, "max_topup": null, "min_withdrawal": null, "max_withdrawal": null}]}
+        </response>
+        <response status="401" summary="missing or invalid token"/>
+    </endpoint>
+
+    <endpoint id="business-wallet-show" method="GET" path="/api/business/{slug}/wallet"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Business wallet of the slug; only the OWNER employee may access it (wallet is created on first call). Same success shape as the personal wallet endpoint with owner 'business'; errors are 403/404 instead of 422.</summary>
+        <response status="200" summary="business balance">
+            {"message": "Wallet information retrieved.", "data": {"wallet_id": 2, "owner": "business", "balance": "0.00"}}
+        </response>
+        <response status="401" summary="missing or invalid token"/>
+        <response status="403" summary="caller is not the owner of that business">
+            {"message": "Only the business owner can manage this wallet."}
+        </response>
+        <response status="404" summary="no business with that slug">
+            {"message": "Business not found."}
+        </response>
+    </endpoint>
+
+    <endpoint id="business-wallet-transactions" method="GET" path="/api/business/{slug}/wallet/transactions"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Paginated ledger of the business wallet (OWNER only); identical shape to GET /api/wallet/transactions including per_page query.</summary>
+        <response status="200" summary="page of ledger rows + meta"/>
+        <response status="401" summary="missing or invalid token"/>
+        <response status="403" summary="not the business owner"/>
+        <response status="404" summary="unknown business slug"/>
+    </endpoint>
+
+    <endpoint id="business-wallet-topup" method="POST" path="/api/business/{slug}/wallet/topup"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Pending top-up for the business wallet (OWNER only); identical request and responses to POST /api/wallet/topup plus the 403/404 business errors. Rate limited: 5/min.</summary>
+        <request content-type="application/json">
+            <field name="payment_method_id" type="integer" required="true" example="1"/>
+            <field name="amount" type="number" required="true" constraints="between 1000 and 100000000; channel min/max applies" example="500000"/>
+        </request>
+        <response status="201" summary="pending top-up row created"/>
+        <response status="422" summary="validation/channel/limit rejection"/>
+        <response status="403" summary="not the business owner"/>
+        <response status="404" summary="unknown business slug"/>
+        <response status="429" summary="rate limit exceeded (5/min)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="business-wallet-withdraw" method="POST" path="/api/business/{slug}/wallet/withdraw"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Payout request from the business wallet (this is the owner's "cairkan" action); identical rules and shape to POST /api/wallet/withdraw (sender bears the fee on top, immediate debit, pending payout). Rate limited: 5/min.</summary>
+        <request content-type="application/json">
+            <field name="payment_method_id" type="integer" required="true" example="1"/>
+            <field name="amount" type="number" required="true" constraints="between 1000 and 100000000; channel min/max applies" example="250000"/>
+            <field name="account_number" type="string" required="true" constraints="max 64" example="0987654321"/>
+            <field name="account_name" type="string" required="true" constraints="max 100" example="Bengkit Berkah"/>
+        </request>
+        <response status="201" summary="pending payout created and balance debited (amount + fee)"/>
+        <response status="422" summary="validation/channel/limit/insufficient rejection"/>
+        <response status="403" summary="not the business owner"/>
+        <response status="404" summary="unknown business slug"/>
+        <response status="429" summary="rate limit exceeded (5/min)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
     <endpoint id="auth-logout" method="POST" path="/api/logout"
               auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
         <summary>End the current session by revoking the bearer token used to make this call. Works for any signed-in account, verified email or not; tokens on other devices stay valid. Rate limited: 5 requests per minute.</summary>

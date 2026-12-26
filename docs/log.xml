@@ -503,4 +503,50 @@
         <verification>php artisan test: 22 passed / 141 assertions / 0 failed on sqlite (migrations re-run from scratch by RefreshDatabase, both product shapes persist and read back); php -l clean on the three changed PHP files; xmllint had caught and now clears the log.xml tag duplication.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T17:40:00+07:00" author="assistant" task="wallet and payment-method API layer">
+        <summary>
+            Built the full wallet vertical requested by the owner: personal wallets for every regular
+            user and business wallets for owners only, auto-provisioned DURING registration (personal:
+            inside a DB transaction in AuthController@registerUser; business: inside BusinessService::
+            Registration's transaction) so no account can ever lack its wallet. Endpoints under
+            auth:api: GET /api/wallet + /api/wallet/transactions + POST /api/wallet/topup +
+            POST /api/wallet/withdraw for users; identical four under /api/business/{slug}/wallet...
+            restricted to the OWNER employee (403) of a known slug (404); GET /api/payment-methods
+            with ?for=topup|withdrawal filter. Owner decisions from the analysis round: top-ups stay
+            PENDING (no gateway, no fake credit - balance moves only on external confirmation),
+            withdrawals debit immediately with the sender bearing the fee ON TOP (amount + fee) under
+            SELECT FOR UPDATE so races cannot overdraw, business owners get NO personal wallet
+            (personal routes answer 422 for them), payment methods are read-only. WalletService owns
+            both wallet tables and returns plain status codes mapped to wallet.* lang messages by the
+            controllers. Test-run fixes along the way: firstOrCreate now passes balance explicitly
+            (model-default columns are absent from created instances), route-group where() must be
+            array form, and the ledger response returns data+meta explicitly (ResourceCollection
+            resolve yields a plain list, so spreading it produced numeric keys).
+        </summary>
+        <changes>
+            <change action="create" path="app/Services/WalletService.php" reason="Exclusive owner of wallets + wallet_transactions: ensures (user/business/escrow), paging, feeFor, topup/withdraw with status codes, row-locked debit."/>
+            <change action="create" path="app/Services/PaymentMethodService.php" reason="activeList with direction filter, findActive by id."/>
+            <change action="create" path="app/Http/Controllers/WalletController.php" reason="Eight endpoints sharing topup/withdraw/ledger execution helpers; wallet resolution differs personal vs business; every service status mapped to a lang key; writes 201, rejections 422, unexpected 500."/>
+            <change action="create" path="app/Http/Controllers/PaymentMethodController.php" reason="index listing active channels with optional direction query."/>
+            <change action="create" path="app/Http/Requests/WalletTopupRequest.php" reason="payment_method_id + amount 1000..100000000; channel limits delegated to the service."/>
+            <change action="create" path="app/Http/Requests/WalletWithdrawRequest.php" reason="adds account_number (max 64) and account_name (max 100)."/>
+            <change action="create" path="app/Http/Resources/WalletResource.php" reason="{wallet_id, owner user|business|platform, balance}."/>
+            <change action="create" path="app/Http/Resources/WalletTransactionResource.php" reason="Ledger row incl. meta; payment_method only whenLoaded."/>
+            <change action="create" path="app/Http/Resources/PaymentMethodResource.php" reason="Channel with directions, fees and limits."/>
+            <change action="edit" path="database/migrations/2026_12_26_192601_create_wallets_table.php" reason="unique(user_id) + unique(business_id) stop duplicate wallets (NULLs never collide, escrow row safe)."/>
+            <change action="edit" path="database/migrations/2026_12_26_192602_create_wallet_transactions_table.php" reason="jsonb meta nullable: channel/fee/destination snapshot per ledger row."/>
+            <change action="edit" path="app/Models/WalletTransaction.php" reason="meta cast to array."/>
+            <change action="edit" path="app/Http/Controllers/AuthController.php" reason="registerUser wraps user create + ensureUserWallet in one DB::transaction; docblock updated."/>
+            <change action="edit" path="app/Services/BusinessService.php" reason="WalletService injected; Registration also creates the business wallet inside its existing transaction; docblock updated."/>
+            <change action="edit" path="routes/api.php" reason="auth:api additions: four personal wallet routes, four OWNER-scoped business wallet routes under prefix business/{slug} (array where), payment-methods; writes throttle:5,1."/>
+            <change action="create" path="lang/en/wallet.php" reason="Wallet endpoint messages incl. service status mapping."/>
+            <change action="create" path="lang/id/wallet.php" reason="Indonesian equivalents."/>
+            <change action="create" path="tests/Feature/WalletFlowTest.php" reason="Nine E2E tests covering provisioning on both registrations, show/topup/history happy path with percent fee and pending-only balance, channel direction/limit/method rejections, withdraw debit math (amount+fee) and overdraft block, business-account 422 on personal routes, OWNER-only matrix (200/403/404 + lazy single creation), payment-method filtering, 25-row pagination."/>
+            <change action="edit" path="docs/api.xml" reason="Nine consumer-facing endpoint entries with examples incl. 403/404/422/429 shapes; no backend references."/>
+            <change action="edit" path="docs/architecture.xml" reason="Two services, two controllers, two requests, three resources, one test registered; Wallet/WalletTransaction/BusinessService/AuthController/routes/lang lines refreshed."/>
+            <change action="edit" path="docs/memory.xml" reason="Wallet API decision entry (provisioning, pending lifecycle, fee model, OWNER-only, statuses); currentState + pending updated (confirmation path, admin CRUD still ahead)."/>
+        </changes>
+        <verification>php artisan test: 31 passed / 201 assertions / 0 failed on sqlite (includes the nine new wallet tests exercising real HTTP + DB; the unique(wallet) and SELECT-FOR-UPDATE semantics verified there); php -l clean on all 16 changed/created PHP files; xmllint on all four docs. Same environment caveats as before (no live pgsql, no gateway - topup confirmation intentionally absent until a payment integration or admin approve exists).</verification>
+    </entry>
+
 </log>
