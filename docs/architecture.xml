@@ -27,11 +27,21 @@
     </commands>
 
     <layout>
-        <path value="app/Enums/" purpose="Backed enums stored in database columns; label() methods resolve from lang/en/business.php.">
+        <path value="app/Enums/" purpose="Backed enums stored in database columns; label() methods resolve from lang/en/business.php; wire() methods (added 2026-12-27 for marketplace enums) expose stable snake-case tokens in API responses while the DB keeps ints.">
             <file name="UserStatusEnum.php" class="App\Enums\UserStatusEnum" summary="int: Pending=1, Verified=2, Blocked=3; governs users.status."/>
             <file name="VerificationCodeForEnum.php" class="App\Enums\VerificationCodeForEnum" summary="string: verify_email, forgot_password, change_email; purpose column of verification_code."/>
+            <file name="EmployeeBusinessEnum.php" class="App\Enums\EmployeeBusinessEnum" summary="int: OWNER=1, OPERATIONS=2, MECHANIC=3, DRIVER=4, WAREHOUSE=5; employee_business.role."/>
             <file name="BusinessPermitTypeEnum.php" class="App\Enums\BusinessPermitTypeEnum" summary="int: Business Establishment=1, Business Registration Number (NIB)=2, Tax Documentation=3."/>
             <file name="BusinessPermitStatusEnum.php" class="App\Enums\BusinessPermitStatusEnum" summary="int, currently mirrors the permit type values; businesses.permit_status."/>
+            <file name="WalletTransactionTypeEnum.php" class="App\Enums\WalletTransactionTypeEnum" summary="int: Topup=1..Settlement=5; wallet_transactions.type; wire() tokens topup/withdrawal/purchase/refund/settlement."/>
+            <file name="WalletTransactionStatusEnum.php" class="App\Enums\WalletTransactionStatusEnum" summary="int: Pending=1, Success=2, Failed=3; wallet_transactions.status."/>
+            <file name="FeeTypeEnum.php" class="App\Enums\FeeTypeEnum" summary="int: Flat=1, Percent=2; payment_methods topup/withdrawal fee kinds."/>
+            <file name="ProductStatusEnum.php" class="App\Enums\ProductStatusEnum" summary="int: Draft=1, Active=2, Archived=3; products.status."/>
+            <file name="ProductConditionEnum.php" class="App\Enums\ProductConditionEnum" summary="int: New=1, Used=2; products.condition."/>
+            <file name="OrderStatusEnum.php" class="App\Enums\OrderStatusEnum" summary="int: PendingPayment=1..Refunded=6; orders.status."/>
+            <file name="OrderShopStatusEnum.php" class="App\Enums\OrderShopStatusEnum" summary="int: Pending=1, Packed=2, Shipped=3, Delivered=4; order_shops.status."/>
+            <file name="CourierHistoryStatusEnum.php" class="App\Enums\CourierHistoryStatusEnum" summary="int: Pending=1..Exception=5; courier_histories.status; wire() gives picked_up/in_transit."/>
+            <file name="DiscountTypeEnum.php" class="App\Enums\DiscountTypeEnum" summary="int: Percent=1, Fixed=2; discounts.type."/>
         </path>
 
         <path value="app/Models/" purpose="Eloquent models, one per table; no business logic beyond casts and relations.">

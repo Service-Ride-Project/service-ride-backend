@@ -549,4 +549,54 @@
         <verification>php artisan test: 31 passed / 201 assertions / 0 failed on sqlite (includes the nine new wallet tests exercising real HTTP + DB; the unique(wallet) and SELECT-FOR-UPDATE semantics verified there); php -l clean on all 16 changed/created PHP files; xmllint on all four docs. Same environment caveats as before (no live pgsql, no gateway - topup confirmation intentionally absent until a payment integration or admin approve exists).</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T18:30:00+07:00" author="assistant" task="convert marketplace string statuses to int-backed enum classes">
+        <summary>
+            Owner rule applied: enum-valued columns must live as int-backed App\Enums classes instead
+            of free strings in the DB (string statuses are risky when they proliferate). Audit found
+            nine such columns in the wallet-through-discounts scope; verification_code.for stayed as-is
+            (native DB enum column, outside the range). Created WalletTransactionTypeEnum,
+            WalletTransactionStatusEnum, FeeTypeEnum, ProductStatusEnum, ProductConditionEnum,
+            OrderStatusEnum, OrderShopStatusEnum, CourierHistoryStatusEnum, DiscountTypeEnum (values
+            1-based) with a wire() helper that snake-cases case names; all seven affected migrations
+            switched to unsignedTinyInteger with the mapping in comments; models cast the columns;
+            WalletService, the two API resources and both test suites updated. Wire contract is
+            byte-identical (resources emit wire() tokens), so docs/api.xml needed no change. Also
+            registered the previously undocumented EmployeeBusinessEnum line in architecture.xml.
+        </summary>
+        <changes>
+            <change action="create" path="app/Enums/WalletTransactionTypeEnum.php" reason="Topup=1..Settlement=5 with wire() tokens."/>
+            <change action="create" path="app/Enums/WalletTransactionStatusEnum.php" reason="Pending=1, Success=2, Failed=3."/>
+            <change action="create" path="app/Enums/FeeTypeEnum.php" reason="Flat=1, Percent=2; shared by both fee columns."/>
+            <change action="create" path="app/Enums/ProductStatusEnum.php" reason="Draft=1, Active=2, Archived=3."/>
+            <change action="create" path="app/Enums/ProductConditionEnum.php" reason="New=1, Used=2."/>
+            <change action="create" path="app/Enums/OrderStatusEnum.php" reason="PendingPayment=1..Refunded=6; snake keeps pending_payment identical to the contract token."/>
+            <change action="create" path="app/Enums/OrderShopStatusEnum.php" reason="Pending=1..Delivered=4."/>
+            <change action="create" path="app/Enums/CourierHistoryStatusEnum.php" reason="Pending=1..Exception=5; PickedUp/InTransit wire to picked_up/in_transit."/>
+            <change action="create" path="app/Enums/DiscountTypeEnum.php" reason="Percent=1, Fixed=2."/>
+            <change action="edit" path="database/migrations/2026_12_26_192600_create_payment_methods_table.php" reason="fee types to unsignedTinyInteger default 1."/>
+            <change action="edit" path="database/migrations/2026_12_26_192602_create_wallet_transactions_table.php" reason="type/status to tinyint (status default 1 Pending; previously defaulted to the string success)."/>
+            <change action="edit" path="database/migrations/2026_12_26_192604_create_products_table.php" reason="condition/status to tinyint defaults."/>
+            <change action="edit" path="database/migrations/2026_12_26_192613_create_orders_table.php" reason="status tinyint default 1."/>
+            <change action="edit" path="database/migrations/2026_12_26_192614_create_order_shops_table.php" reason="status tinyint default 1."/>
+            <change action="edit" path="database/migrations/2026_12_26_192616_create_courier_histories_table.php" reason="status tinyint."/>
+            <change action="edit" path="database/migrations/2026_12_26_192617_create_discounts_table.php" reason="type tinyint."/>
+            <change action="edit" path="app/Models/WalletTransaction.php" reason="type/status enum casts."/>
+            <change action="edit" path="app/Models/PaymentMethod.php" reason="both fee-type enum casts."/>
+            <change action="edit" path="app/Models/Product.php" reason="status/condition enum casts."/>
+            <change action="edit" path="app/Models/Order.php" reason="status enum cast."/>
+            <change action="edit" path="app/Models/OrderShop.php" reason="status enum cast."/>
+            <change action="edit" path="app/Models/CourierHistory.php" reason="status enum cast."/>
+            <change action="edit" path="app/Models/Discount.php" reason="type enum cast."/>
+            <change action="edit" path="app/Services/WalletService.php" reason="record() typed on enums, fee comparison via FeeTypeEnum::Percent, meta fee_type stores wire() string (jsonb cannot hold enum objects)."/>
+            <change action="edit" path="app/Http/Resources/WalletTransactionResource.php" reason="type/status emitted via wire() - response tokens unchanged."/>
+            <change action="edit" path="app/Http/Resources/PaymentMethodResource.php" reason="fee types emitted via wire()."/>
+            <change action="edit" path="tests/Feature/MarketplaceSchemaTest.php" reason="enum values at creation + status assertion through wire()."/>
+            <change action="edit" path="tests/Feature/WalletFlowTest.php" reason="enum fee types, enum ledger type, where('type', enum) count assertion."/>
+            <change action="edit" path="docs/architecture.xml" reason="nine enum files registered (plus the previously missing EmployeeBusinessEnum line) and the wire() convention noted in the Enums path purpose."/>
+            <change action="edit" path="AGENTS.md" reason="New Status Enums section making the int-backed enum class + wire() pattern the standing convention."/>
+            <change action="edit" path="docs/memory.xml" reason="New enum-class decision entry superseding string statuses; marketplace entry pointed at it."/>
+        </changes>
+        <verification>php artisan test: 31 passed / 201 assertions / 0 failed (assertions on wire tokens - data.status "pending", data.type "topup", meta.fee_type "percent" - still hold, proving storage changed without moving the API surface); php -l clean on all 25 changed/created PHP files; xmllint on docs XML. One behavioral note captured: wallet_transactions.status now defaults to Pending=1 instead of the old string default success; every writer path passes its status explicitly anyway.</verification>
+    </entry>
+
 </log>

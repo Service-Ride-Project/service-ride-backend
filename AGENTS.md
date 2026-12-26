@@ -34,6 +34,13 @@
 - When adding a new response message key, add it to ALL supported locales (`en`, `id`).
 - Validation messages already come from `lang/*/validation.php` via rule strings; keep using that mechanism instead of inline custom message literals.
 
+## Status Enums
+
+- Columns holding a fixed set of values (statuses, types, kinds) must NOT be free strings in the database.
+- Define an int-backed PHP enum in `app/Enums/` (values starting at 1, ordered like the lifecycle) and cast it in the model; the migration stores `unsignedTinyInteger` with the mapping noted in a comment.
+- The enum carries a `wire(): string` helper returning the stable snake-case API token (e.g. `PendingPayment` → `"pending_payment"`); resources always serialize enums through `wire()` so the consumer contract in `docs/api.xml` stays string-based while the DB stores ints.
+- Follow the existing `UserStatusEnum` pattern; add `label()` (via `lang/`) only when the value is shown to end users.
+
 ## Documentation System
 
 Four XML files in `docs/` are maintained by the AI assistant as living project memory:
