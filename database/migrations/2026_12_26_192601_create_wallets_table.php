@@ -16,6 +16,11 @@ return new class extends Migration
             // settled order funds.
             $table->foreignId('user_id')->nullable()->constrained('users');
             $table->foreignId('business_id')->nullable()->constrained('businesses');
+            // At most one wallet per owner: NULLs never collide on unique
+            // indexes, so the platform escrow row (both keys NULL) stays
+            // insertable while user/business rows are deduplicated by the DB.
+            $table->unique('user_id');
+            $table->unique('business_id');
             $table->decimal('balance', 15, 2)->unsigned()->default(0);
             $table->timestamps();
         });

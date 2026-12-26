@@ -43,6 +43,7 @@ class WalletTransaction extends Model
             'amount' => 'decimal:2',
             'fee' => 'decimal:2',
             'balance_after' => 'decimal:2',
+            'meta' => 'array',
         ];
     }
 }

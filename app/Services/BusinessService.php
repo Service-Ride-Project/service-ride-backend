@@ -12,19 +12,21 @@ use Illuminate\Support\Str;
 
 class BusinessService
 {
-    public function __construct()
-    {
-
+    public function __construct(
+        private WalletService $wallets,
+    ) {
     }
 
 
     /**
      * Registers a business owner in a single transaction: creates the User,
      * a Businesses row whose slug is generated from the business name plus a
-     * random suffix, and an EmployeeBusiness link assigning the user the
-     * EmployeeBusinessEnum::OWNER role. Performs no input validation — every
-     * key listed below must already exist in the arrays. On failure the
-     * transaction is rolled back, leaving no partial records.
+     * random suffix, an EmployeeBusiness link assigning the user the
+     * EmployeeBusinessEnum::OWNER role, and the business wallet. The owner
+     * gets no personal wallet - business money only flows through that
+     * business wallet. Performs no input validation — every key listed below
+     * must already exist in the arrays. On failure the transaction is rolled
+     * back, leaving no partial records.
      *
      * @param array{name: string, email: string, password: string} $dataUser
      *        Owner account data: display name, email (must be unique), and
@@ -76,6 +78,8 @@ class BusinessService
                 'businesses_id' => $business->id,
                 'role' => EmployeeBusinessEnum::OWNER,
             ]);
+
+            $this->wallets->ensureBusinessWallet($business);
 
             DB::commit();
 

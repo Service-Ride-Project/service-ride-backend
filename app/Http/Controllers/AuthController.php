@@ -10,9 +10,11 @@ use App\Http\Resources\LoginResource;
 use App\Jobs\SendVerificationCodeJob;
 use App\Services\UserService;
 use App\Services\VerificationCodeService;
+use App\Services\WalletService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Laravel\Passport\AccessToken;
 use Throwable;
 
@@ -26,24 +28,31 @@ class AuthController extends Controller
     /**
      * Register an individual user account.
      *
-     * Persists the account then queues a verify_email magic-link email. The
-     * account may already log in before verifying; the login response then
-     * carries not_verified_email = true so the client can route the user to
-     * the resend-verification screen.
+     * Persists the account together with its personal wallet in one
+     * transaction, then queues a verify_email magic-link email. The account
+     * may already log in before verifying; the login response then carries
+     * not_verified_email = true so the client can route the user to the
+     * resend-verification screen.
      *
      * @param AuthRegisterUserRequest $request Validated name, unique email and
      *        confirmed password.
      * @param UserService $users Owns the user create.
+     * @param WalletService $wallets Owns the wallet auto-provisioning.
      * @return JsonResponse 201 with message and data.user_id on success;
      *         422 on validation failure; 500 with a generic message when the
-     *         insert fails (nothing saved, no email queued).
+     *         inserts fail (nothing saved, no email queued).
      */
-    public function registerUser(AuthRegisterUserRequest $request, UserService $users): JsonResponse
+    public function registerUser(AuthRegisterUserRequest $request, UserService $users, WalletService $wallets): JsonResponse
     {
         $data = $request->validated();
 
         try {
-            $user = $users->store($data['name'], $data['email'], $data['password']);
+            $user = DB::transaction(function () use ($data, $users, $wallets) {
+                $created = $users->store($data['name'], $data['email'], $data['password']);
+                $wallets->ensureUserWallet($created);
+
+                return $created;
+            });
         } catch (Throwable $e) {
             report($e);
 

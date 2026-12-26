@@ -23,6 +23,9 @@ return new class extends Migration
             // Optional origin document, e.g. an Order for purchase/settlement/refund.
             $table->nullableMorphs('reference');
             $table->foreignId('payment_method_id')->nullable()->constrained('payment_methods');
+            // Frozen channel/destination snapshot: method name, fee type and
+            // value, withdrawal account number/name.
+            $table->jsonb('meta')->nullable();
             $table->timestamps();
 
             $table->index(['wallet_id', 'created_at']);
