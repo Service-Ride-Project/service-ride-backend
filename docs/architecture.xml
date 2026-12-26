@@ -40,6 +40,24 @@
             <file name="EmployeeBusiness.php" class="App\Models\EmployeeBusiness" summary="Pivot model (table employee_business) linking User to Businesses with two belongsTo relations."/>
             <file name="UserAddress.php" class="App\Models\UserAddress" summary="Labeled user address; $fillable includes province_id, city_id, latitude, longtitude (sic, kept spelling), full_address."/>
             <file name="VerificationCode.php" class="App\Models\VerificationCode" summary="One-time verification record (table verification_code): uuid (magic-link token), for, expires_at, used; belongsTo User; code column dropped 2026-12-27."/>
+            <file name="Wallet.php" class="App\Models\Wallet" summary="Balance holder: user_id XOR business_id; both null = platform escrow wallet; hasMany WalletTransaction."/>
+            <file name="WalletTransaction.php" class="App\Models\WalletTransaction" summary="Immutable ledger (topup/withdrawal/purchase/refund/settlement) with amount, fee, balance_after, nullable morph reference and payment method."/>
+            <file name="PaymentMethod.php" class="App\Models\PaymentMethod" summary="Wallet channel (bank/e-money) with independent topup/withdrawal fees (flat|percent) and amount limits."/>
+            <file name="Category.php" class="App\Models\Category" summary="Product category, self-referencing parent_id hierarchy, unique slug."/>
+            <file name="Product.php" class="App\Models\Product" summary="Marketplace listing (business + category); SoftDeletes; stock authoritative only without variants; images/options/variants relations; status draft|active|archived."/>
+            <file name="ProductImage.php" class="App\Models\ProductImage" summary="Product gallery image (path, sort_order, is_primary); cascade on product delete."/>
+            <file name="ProductOption.php" class="App\Models\ProductOption" summary="Seller-defined option group (e.g. Warna) with position ordering."/>
+            <file name="ProductOptionValue.php" class="App\Models\ProductOptionValue" summary="Value within an option (e.g. Merah); belongsToMany variants via product_variant_values."/>
+            <file name="ProductVariant.php" class="App\Models\ProductVariant" summary="Sellable combination with OWN price, stock (authoritative when chosen), weight and unique sku."/>
+            <file name="ProductVariantValue.php" class="App\Models\ProductVariantValue" summary="Pivot variant-option value, unique pair."/>
+            <file name="Cart.php" class="App\Models\Cart" summary="One active cart per user (unique user_id); items hold cross-shop lines."/>
+            <file name="CartItem.php" class="App\Models\CartItem" summary="Cart line: product + nullable variant + quantity; unique(cart, product, variant)."/>
+            <file name="Order.php" class="App\Models\Order" summary="Payment-level transaction: unique number, jsonb address_snapshot and applied_discounts, frozen totals, status pending_payment..refunded; items via hasManyThrough shops."/>
+            <file name="OrderShop.php" class="App\Models\OrderShop" summary="Per-shop slice of an order: own courier + snapshots (business, location, courier, shipping breakdown), own status; hasMany items and courier histories."/>
+            <file name="OrderItem.php" class="App\Models\OrderItem" summary="Frozen product line: name, sku, variant label/attributes jsonb, unit_price, quantity, subtotal."/>
+            <file name="Courier.php" class="App\Models\Courier" summary="Platform courier catalog: price_per_kg, price_per_km; below 1kg/1km the matching component is free by policy."/>
+            <file name="CourierHistory.php" class="App\Models\CourierHistory" summary="Movement event per order-shop: staff name/phone snapshot, status, lat/lng."/>
+            <file name="Discount.php" class="App\Models\Discount" summary="percent|fixed discount with min_purchase, max_uses quota vs used_count, validity window, optional code; business_id null = platform-wide."/>
         </path>
 
         <path value="app/Services/" purpose="Thin controller-model bridges: plain return values, no ValidationException or i18n strings; each owns its model's queries.">
@@ -107,6 +125,7 @@
             <file name="2026_12_26_043921_create_employee_business_table.php" tables="employee_business"/>
             <file name="2026_12_26_045158_create_verification_code_table.php" tables="verification_code"/>
             <file name="2026_12_26_151324..151328 (five files)" tables="oauth_auth_codes, oauth_access_tokens, oauth_refresh_tokens, oauth_clients, oauth_device_codes — published by Passport"/>
+            <file name="2026_12_26_192600..192617 (eighteen files)" tables="payment_methods, wallets, wallet_transactions, categories, products, product_images, product_options, product_option_values, product_variants, product_variant_values, carts, cart_items, couriers, orders, order_shops, order_items, courier_histories, discounts — marketplace domain added 2026-12-27"/>
         </path>
 
         <path value="database/factories/" purpose="Test factories.">
@@ -149,6 +168,7 @@
 
         <path value="tests/" purpose="PHPUnit suites.">
             <file name="Feature/VerificationFlowTest.php" summary="Seven E2E tests on sqlite in-memory: verify-email happy/expired/reused, owner queues welcome, employee queues nothing, forgot-password check+reset, change-email payload adoption, registration queues verify link."/>
+            <file name="Feature/MarketplaceSchemaTest.php" summary="Two schema proofs: full 18-table marketplace graph persists and reads back (escrow wallet, variant pivot, two-shop order snapshots, morph ledger, courier history) and cart unique rejects duplicate variant lines."/>
             <file name="Feature/AuthFlowTest.php" summary="Ten E2E tests for the auth endpoints (personal access client created in setUp): register + duplicate email, login success/flag/rejections, unverified login allowed with not_verified_email on both endpoints, business login by slug matrix, forgot-password anti-enumeration, throttle 429, logout revocation isolation (guard cache reset via forgetGuards), and resend invalidating pending links."/>
             <file name="Feature/ExampleTest.php, Unit/ExampleTest.php" summary="Skeleton tests."/>
         </path>

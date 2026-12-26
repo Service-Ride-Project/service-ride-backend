@@ -407,4 +407,64 @@
         <verification>git log -1 shows author Qwen-Coder, committer Rovino Ramadhani, message with zero Co-authored-by lines; xmllint on docs XML.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T15:20:00+07:00" author="assistant" task="marketplace domain models and migrations">
+        <summary>
+            Eighteen paired models + migrations landed for the marketplace focus, following the owner's
+            9-point spec after a structural analysis that corrected three gaps: orders became 3-level
+            (orders -&gt; order_shops -&gt; order_items) because one order spans N shops each with its own
+            courier/shipment; products and variants gained weight columns because courier billing is
+            per-kg; wallets got an immutable ledger (wallet_transactions) with balance_after and morph
+            references because escrow/refund/withdrawal all need history. Owner decisions recorded:
+            escrow fund flow, variant stock authoritative over product stock (the exact bug called out:
+            a sold-out variant must never sell because the product shows stock), normalized option
+            tables for variants (owner choice), discount quota = max_uses only, per-component free
+            shipping below 1kg/1km, payment methods scoped to the wallet (topup/withdrawal channels
+            with per-direction flat/percent fees). Money is decimal(15,2) everywhere; snapshots freeze
+            address, business location, courier rates, product identity and totals at checkout so later
+            edits never mutate history.
+        </summary>
+        <changes>
+            <change action="create" path="database/migrations/2026_12_26_192600_create_payment_methods_table.php" reason="Channel name/logo, supports_topup/withdrawal, separate flat|percent fee + min/max per direction."/>
+            <change action="create" path="database/migrations/2026_12_26_192601_create_wallets_table.php" reason="user_id XOR business_id nullable owners, unsigned decimal balance, comment documents the both-null platform escrow row."/>
+            <change action="create" path="database/migrations/2026_12_26_192602_create_wallet_transactions_table.php" reason="uuid unique, type/amount/fee/balance_after/status, nullableMorphs reference, payment_method_id, wallet+created_at index."/>
+            <change action="create" path="database/migrations/2026_12_26_192603_create_categories_table.php" reason="Self-referencing parent_id hierarchy, unique slug."/>
+            <change action="create" path="database/migrations/2026_12_26_192604_create_products_table.php" reason="Business+category FKs, unique(business_id,sku), price/compare_at_price/stock/weight/condition/status, SoftDeletes, status+category index."/>
+            <change action="create" path="database/migrations/2026_12_26_192605_create_product_images_table.php" reason="Multi-image gallery: path, sort_order, is_primary, cascade delete."/>
+            <change action="create" path="database/migrations/2026_12_26_192606_create_product_options_table.php" reason="Option groups (Warna/Ukuran) with position."/>
+            <change action="create" path="database/migrations/2026_12_26_192607_create_product_option_values_table.php" reason="Values per group with position, cascade."/>
+            <change action="create" path="database/migrations/2026_12_26_192608_create_product_variants_table.php" reason="Variant own unique sku/label/price/STOCK (authoritative when selected)/weight/is_active per owner's explicit warning."/>
+            <change action="create" path="database/migrations/2026_12_26_192609_create_product_variant_values_table.php" reason="Variant-to-value pivot, unique pair."/>
+            <change action="create" path="database/migrations/2026_12_26_192610_create_carts_table.php" reason="One cart per user (unique user_id)."/>
+            <change action="create" path="database/migrations/2026_12_26_192611_create_cart_items_table.php" reason="Multi-shop/multi-product lines; unique(cart, product, variant) with the NULL-variant merge caveat commented."/>
+            <change action="create" path="database/migrations/2026_12_26_192612_create_couriers_table.php" reason="Simple catalog: name, logo, price_per_kg, price_per_km, is_active; free-rule policy noted."/>
+            <change action="create" path="database/migrations/2026_12_26_192613_create_orders_table.php" reason="Payment-level: unique number, jsonb address_snapshot + applied_discounts, frozen decimal totals, status timeline columns."/>
+            <change action="create" path="database/migrations/2026_12_26_192614_create_order_shops_table.php" reason="Per-shop slice owning courier id + courier/business/business_location snapshots, weight/distance/cost/breakdown and own status."/>
+            <change action="create" path="database/migrations/2026_12_26_192615_create_order_items_table.php" reason="Frozen product identity (name, sku, variant label + attributes jsonb, unit_price, quantity, subtotal) with nullable source FKs."/>
+            <change action="create" path="database/migrations/2026_12_26_192616_create_courier_histories_table.php" reason="Movement events per order-shop: staff name/phone snapshot, status, lat/lng, note."/>
+            <change action="create" path="database/migrations/2026_12_26_192617_create_discounts_table.php" reason="percent|fixed value, min_purchase, max_uses quota vs used_count, validity window, optional unique code, nullable business_id = platform."/>
+            <change action="create" path="app/Models/Wallet.php" reason="Relations + decimal cast + escrow invariant docblock."/>
+            <change action="create" path="app/Models/WalletTransaction.php" reason="wallet/paymentMethod/morphTo reference relations, decimal casts."/>
+            <change action="create" path="app/Models/Category.php" reason="parent/children/products relations."/>
+            <change action="create" path="app/Models/Product.php" reason="SoftDeletes; images/options/variants/activeVariants relations; variant-stock-authoritative docblock."/>
+            <change action="create" path="app/Models/ProductImage.php" reason="belongsTo product, is_primary bool cast."/>
+            <change action="create" path="app/Models/ProductOption.php" reason="belongsTo product, ordered values."/>
+            <change action="create" path="app/Models/ProductOptionValue.php" reason="belongsTo option, belongsToMany variants."/>
+            <change action="create" path="app/Models/ProductVariant.php" reason="belongsTo product, belongsToMany values via pivot; authoritative stock docblock."/>
+            <change action="create" path="app/Models/ProductVariantValue.php" reason="Explicit pivot model with both belongsTo."/>
+            <change action="create" path="app/Models/Cart.php" reason="user + items."/>
+            <change action="create" path="app/Models/CartItem.php" reason="cart/product/variant."/>
+            <change action="create" path="app/Models/Order.php" reason="user, shops, items via hasManyThrough, jsonb + decimal casts, timeline casts."/>
+            <change action="create" path="app/Models/OrderShop.php" reason="order/business/courier/items/courierHistories, snapshot array + decimal casts."/>
+            <change action="create" path="app/Models/OrderItem.php" reason="orderShop/product/variant + jsonb/decimal casts."/>
+            <change action="create" path="app/Models/Courier.php" reason="orderShops + decimal rate casts."/>
+            <change action="create" path="app/Models/CourierHistory.php" reason="belongsTo orderShop, float coordinates."/>
+            <change action="create" path="app/Models/Discount.php" reason="belongsTo business nullable, window/fee casts."/>
+            <change action="create" path="app/Models/PaymentMethod.php" reason="walletTransactions + per-direction flag/fee casts."/>
+            <change action="create" path="tests/Feature/MarketplaceSchemaTest.php" reason="Proves all 18 migrations run and the graph reads back; duplicate variant cart line rejected by unique index."/>
+            <change action="edit" path="docs/architecture.xml" reason="18 models, migration range line, and the schema test registered."/>
+            <change action="edit" path="docs/memory.xml" reason="Marketplace schema decision + pending list extended with the marketplace API layer."/>
+        </changes>
+        <verification>php artisan test: 22 passed / 138 assertions / 0 failed - includes MarketplaceSchemaTest which actually RUNS every new migration (sqlite RefreshDatabase) and persists a two-shop order, escrow platform wallet, variant pivot read-back, morph ledger reference and the cart unique constraint; php -l clean on all 37 new PHP files; xmllint on docs XML. Not covered: pgsql-specific jsonb/index behavior (migrations are portable Laravel constructs) and any HTTP layer (none exists for these tables yet, by design).</verification>
+    </entry>
+
 </log>
