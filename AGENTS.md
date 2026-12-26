@@ -87,6 +87,7 @@ Rules:
   - Optional: `perf` (performance), `ci` (CI/CD config), `build` (build system or dependencies), `revert` (revert a previous commit).
   - Examples: `[feat] add business registration endpoint`, `[fix] resolve booking date validation error`, `[chore] update Laravel Passport to latest version`.
 - Cadence: the assistant commits on its own once about 5 files have changed (code or docs) since the last commit; a user request to commit is always honored. Stage only the files belonging to the current logical topic — one commit per topic, never a mixed mega-commit.
+- Attribution: joint work between the owner and the assistant is credited to both. The owner's git config (from `~/.gitconfig`) supplies author and committer, and the commit tooling automatically appends `Co-authored-by: Qwen-Coder <qwen-coder@alibabacloud.com>` as the final trailer, so GitHub shows two contributors. Do NOT add a Co-authored-by line manually (it would duplicate); it is skipped automatically for commits the owner makes alone.
 - Never push, amend/rebase, or rewrite published history without the owner's explicit ask; local commits only by default.
 - Never commit anything covered by `.gitignore` (the local tool folder `/.qwen/` is ignored).
 

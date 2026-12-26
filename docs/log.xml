@@ -391,4 +391,19 @@
         <verification>php -l clean on all four resources and three controllers; php artisan test: 20 passed / 122 assertions / 0 failed - byte-identical response shapes proven by the unchanged contract assertions; xmllint on docs XML files. api.xml needed no update because the wire format did not change.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T14:00:00+07:00" author="assistant" task="joint commit attribution convention">
+        <summary>
+            AGENTS.md Git Commits gained an Attribution bullet: joint owner+assistant work is credited
+            to both people - the owner's git config supplies author and committer, and the commit
+            tooling automatically appends Co-authored-by: Qwen-Coder &lt;qwen-coder@alibabacloud.com&gt;,
+            so GitHub lists both contributors. Manual trailers are forbidden to avoid duplication
+            (observed: writing one by hand while the tooling also appended its own produced two lines).
+            Earlier commits keep their existing attribution; no history was rewritten.
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="Attribution bullet added to the Git Commits section."/>
+        </changes>
+        <verification>git log shows author/committer from the owner's ~/.gitconfig with the co-author trailer as the final line; xmllint on docs XML.</verification>
+    </entry>
+
 </log>
