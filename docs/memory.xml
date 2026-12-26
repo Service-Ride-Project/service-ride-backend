@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Project memory — durable knowledge: what this project is, the decisions taken,
+  and the user's standing rules, so the same instructions never need repeating.
+  Conventions that also live in AGENTS.md are LINKED here, not duplicated.
+  Last updated: 2026-12-26.
+-->
+<project>
+
+    <identity>
+        <name>Service Ride</name>
+        <type>Super App — API Backend</type>
+        <repository>ServiceRideBackend</repository>
+        <kind>Laravel ^13 (PHP ^8.3) JSON API backend; the product surface is HTTP/JSON, not server-rendered pages</kind>
+        <description>Automotive super app for Indonesia: vehicle service booking (electric and conventional), warehouse/stock management, and a spare-parts marketplace, with business onboarding governed by Indonesian licensing (NIB, KBLI) verified per branch.</description>
+        <businessSpec status="deleted from tree on 2026-12-26">The owner-curated draft spec lived at docs/instructions/todo-2.xml (recoverable from git commit bcfcb27). Policy that survives its deletion: it is DRAFT and owner-revised; never content-edit or re-summarize it; link to it with specRef anchors and re-read the referenced element before implementing any business flow.</businessSpec>
+    </identity>
+
+    <corePrinciples>
+        <principle rule="Thin service layer" source="user, 2026-12-26">app/Services/* only bridge controllers and models: perform the operation, return plain results (model, bool, null). No ValidationException and no hardcoded i18n strings in services — validation belongs to Form Requests/controllers. Each service exclusively owns its model's table queries; cross-service access goes through the owning service's public methods.</principle>
+        <principle rule="Scoped edits" source="user, 2026-12-26">When a task names specific file(s), edit only those, even when adjacent files seem to need changes; describe follow-ups instead. The user widens scope themselves when they want it.</principle>
+        <principle rule="Docs over README" source="user, 2026-12-24">README.md is legacy boilerplate; docs/ plus AGENTS.md are the living project documentation.</principle>
+        <principle rule="Schema docs format" source="user, 2026-12-24">Database schema documentation uses one Mermaid erDiagram file with IMPLEMENTED (mirrors migrations) and PLANNED banner sections — not per-domain XML. Keep syntax conservative: one key token per attribute, one-word relationship labels, no ampersands.</principle>
+        <principle rule="Email templates" source="user, 2026-12-25">HTML email views use inline style attributes only (no CSS classes, no stylesheet).</principle>
+        <principle rule="Code conventions" source="AGENTS.md">English everywhere in code, identifiers, comments and PHPDoc (lang/ excepted); Laravel artifacts via php artisan make:*; PHPDoc contract rules, HTTP status constants (Response::HTTP_* classes, never integer literals), and lang-only response messages (__() keys, never string literals) — see AGENTS.md sections, not duplicated here.</principle>
+        <principle rule="Git commit conventions" source="user, 2026-12-27; AGENTS.md">[status] message format, auto-commit at ~5 changed files, one topic per commit, never push unasked — full rules in AGENTS.md Git Commits section, not duplicated here.</principle>
+    </corePrinciples>
+
+    <keyDecisions>
+        <decision date="2026-12-22" status="active">Domain models built ahead of the HTTP layer; controllers and routes come later.</decision>
+        <decision date="2026-12-26" status="active">API authentication uses Laravel Passport v13 (chose it over Sanctum) because the user wants JWT access tokens plus refresh-token rotation. Verified facts about the installed version: access tokens are RS256 JWTs signed with storage/oauth-private.key; refresh rotation is default-on (Passport::$revokeRefreshTokenAfterUse = true, no toggle method); tokens stay revocable via the oauth_access_tokens revoked flag; the password grant exists but is disabled by default (opt in with Passport::enablePasswordGrant()); $user-&gt;createToken() yields NO refresh token — use grants via /oauth/token for access+refresh pairs.</decision>
+        <decision date="2026-12-26" status="active">Guard layout: web guard = session (existing web flows), api guard = passport (config/auth.php). Existing session-based register/verification flows stay as-is while API auth is built.</decision>
+        <decision date="2026-12-26" status="open">API login and register endpoints deliberately deferred: "jangan membuat controller/login api/register api dulu". AuthController::registerUser is an empty stub awaiting direction.</decision>
+        <decision date="2026-12-26" status="active">Docs system restarted as exactly three files (log.xml, memory.xml, architecture.xml) with maintenance rules in AGENTS.md; api.xml and database.mmd were deleted by the owner and are not recreated without their say-so.</decision>
+        <decision date="2026-12-27" status="active">Email verification switched from OTP codes to single-use magic links (owner chose full-link over hybrid). Token = verification_code.uuid; the old 8-char code column was dropped from the never-migrated table. Link = {FRONTEND_URL (services.frontend.url, default http://localhost:5173)}/{verify-email|reset-password|confirm-email}/{uuid} per for-purpose. Expiry: 24h verify_email/change_email, 60min forgot_password (SendVerificationCodeJob owns record creation). Pending work this implies: the frontend routes and the API endpoints that consume the token (mark used, verify, reset) are NOT built yet.</decision>
+        <decision date="2026-12-26" status="active" supersedes="previous entry's api.xml exclusion">docs/api.xml re-added to the doc system by the owner (fourth file), but lazily: the entry format lives in AGENTS.md and the file itself is only created together with the first real API endpoint. database.mmd stays excluded until the owner asks.</decision>
+    </keyDecisions>
+
+    <environment>
+        <database status="no provisioned instance">Migrations exist but nothing has been run against a live database, so DB-touching code paths cannot be executed yet. Local .env resolves DB_CONNECTION=pgsql; .env.example says sqlite; tests use sqlite :memory: (phpunit.xml).</database>
+        <verification-approach>php -l for syntax, artisan boot commands for framework health, unsaved model instances plus the dev-only preview route in routes/web.php for DB-free email rendering.</verification-approach>
+        <passportKeys>storage/oauth-private.key and oauth-public.key, generated 2026-12-26, gitignored via /storage/*.key, never committed.</passportKeys>
+    </environment>
+
+    <domainGlossary>
+        <term name="Mitra">Indonesian for "partner": a business (workshop and/or store) onboarding onto the platform; partner and partnership are one entity in the spec.</term>
+        <term name="NIB">Nomor Induk Berusaha — Indonesian business registration number, attached per branch.</term>
+        <term name="KBLI">Indonesian business classification code; workshop branches and marketplace branches each carry their own.</term>
+        <term name="Branch">The operational hub of the design: registered per branch, one business type each, own NIB and KBLI, manual verification; warehouse, bookings, roles and store listings hang off the branch.</term>
+        <term name="Verification code">Row in verification_code covering verify_email, forgot_password and change_email purposes. Since 2026-12-27 it is a magic-link token, not a typed code: uuid v7 embedded in an emailed single-use frontend URL, with per-purpose expiry (24h/60min) and a used flag; created and mailed by SendVerificationCodeJob.</term>
+    </domainGlossary>
+
+    <currentState date="2026-12-27">
+        <implemented>Email verification lifecycle, magic-link style (verification-code service deleted from app/Services on 2026-12-26; SendVerificationCodeJob creates the record and VerificationCodeMail carries the frontend magic link; en/id inline-styled templates; dev preview route). User registration service with form request (staged, controller action still a stub). Business registration data model (businesses, employee_business pivot, permit enums). First API endpoint live: POST /api/business/register (BusinessController + BusinessRegisterRequest, public; response contract in docs/api.xml).</implemented>
+        <pending>Run migrations against a real database. Build the magic-link consumers (frontend routes plus API endpoints to verify/reset/confirm with the uuid token). Bind auth register/login routes to AuthController. Passport client creation (passport:client) and the API token flow. Re-add business spec and schema docs if the owner wants them back.</pending>
+    </currentState>
+
+</project>

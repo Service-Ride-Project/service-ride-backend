@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Change journal — every task that changes code or files in this repository
+  MUST append one entry here (see AGENTS.md, Documentation System).
+  Append only: never rewrite or delete past entries.
+  Timestamps are ISO 8601 with the local timezone offset.
+-->
+<log>
+
+    <note>
+        Work done before this journal existed (first commit through 2026-12-26 morning)
+        is recoverable from git history only; the previous log.xml was deleted with the
+        whole docs folder in commit d63cf45. This journal restarts fresh from 2026-12-26 evening.
+    </note>
+
+    <entry timestamp="2026-12-26T22:20:00+07:00" author="assistant" task="audit Passport and Sanctum state">
+        <summary>
+            Investigated the token-auth setup the user had just installed. Found laravel/passport
+            v13.14.0 installed (no Sanctum package), an 'api' guard on the passport driver, published
+            oauth migrations, and three defects: a call to the nonexistent Passport::enableRefreshTokenRotation()
+            crashing every boot, a Passport::loadKeysFrom() path pointing at a missing folder while the real
+            keys sit in storage/, and Sanctum leftovers (an orphan personal_access_tokens migration and an
+            auth:sanctum middleware on routes/api.php). Reported findings; no code changed in this step.
+        </summary>
+    </entry>
+
+    <entry timestamp="2026-12-26T22:35:00+07:00" author="assistant" task="fix Passport boot crash and Sanctum leftovers">
+        <summary>
+            Applied the approved fixes so the Passport-based api guard works; API login/register
+            controllers deliberately NOT created yet per the user's instruction.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Providers/AppServiceProvider.php" reason="Removed Passport::enableRefreshTokenRotation() (method does not exist in v13; rotation is default-on via Passport::$revokeRefreshTokenAfterUse) and Passport::loadKeysFrom(app/secrets/oauth) (folder does not exist; default key path storage_path/ already holds oauth-private.key and oauth-public.key). Kept token expiry settings: access 15 days, refresh 30 days, personal access 6 months."/>
+            <change action="edit" path="routes/api.php" reason="Replaced leftover auth:sanctum middleware with auth:api (passport guard); Sanctum is not installed."/>
+            <change action="delete" path="database/migrations/2026_12_26_150841_create_personal_access_tokens_table.php" reason="Orphan Sanctum table; Passport uses the oauth_* tables instead. File was untracked and never migrated."/>
+        </changes>
+        <verification>
+            php artisan route:list and about now run without the boot exception; GET api/user registered;
+            storage/oauth keys confirmed gitignored (.gitignore line 21) and never committed.
+            DB-backed flows (migrate, real token issuance) remain unverified: no provisioned database.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-26T23:05:00+07:00" author="assistant" task="recreate docs system (log, memory, architecture)">
+        <summary>
+            Recreated the documentation folder after the previous iteration was deleted in commit d63cf45,
+            using the user's new three-file spec, and registered the maintenance rules in AGENTS.md.
+        </summary>
+        <changes>
+            <change action="create" path="docs/log.xml" reason="Change journal, item 1 of the user's request."/>
+            <change action="create" path="docs/memory.xml" reason="Durable project memory so standing rules and decisions do not need repeating, item 2."/>
+            <change action="create" path="docs/architecture.xml" reason="File and folder map with summaries to avoid cold repository scans, item 3."/>
+            <change action="edit" path="AGENTS.md" reason="Added the Documentation System section: file map, per-change maintenance duties, and XML hygiene rules."/>
+        </changes>
+        <note>
+            Not restored from git history (deleted files, owner may re-add on purpose):
+            docs/api.xml, docs/database.mmd, docs/instructions/todo-1.xml, docs/instructions/todo-2.xml.
+            Ask before recreating any of them.
+        </note>
+    </entry>
+
+    <entry timestamp="2026-12-26T23:30:00+07:00" author="assistant" task="register docs/api.xml in the documentation system">
+        <summary>
+            Owner re-added api.xml to the doc system as the fourth file but deferred the file itself
+            until an API endpoint exists: AGENTS.md now carries the mandatory entry format plus an
+            illustrative endpoint example, and the update trigger for every route change.
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="Documentation System table extended to four files; added the docs/api.xml entry-format section with a sample endpoint (marked illustrative) and required attributes per entry."/>
+            <change action="edit" path="docs/architecture.xml" reason="docs/ entry lists api.xml as planned; notInTree note updated to record the re-registration instead of plain deletion."/>
+            <change action="edit" path="docs/memory.xml" reason="New active decision supersedes the api.xml exclusion part of the docs-restart decision."/>
+        </changes>
+        <verification>xmllint --noout passes for all three XML docs after edits; docs/api.xml intentionally not created yet.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-26T23:45:00+07:00" author="assistant" task="complete PHPDoc for BusinessService::Registration">
+        <summary>
+            Filled in the partial docblock of the Registration method with the full contract
+            (behavior note, both @param shapes with descriptions, @return, @throws with trigger
+            conditions) per AGENTS.md PHPDoc rules. Method logic untouched.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Services/BusinessService.php" reason="Registration docblock only documented $dataUser without descriptions; added $dataBusiness key/typed shape verified against the businesses migration columns, and full tag descriptions."/>
+        </changes>
+        <verification>php -l reports no syntax errors. Flagged to the owner (not changed): the code inserts the column key 'address' while the migration defines 'full_address'.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-26T23:55:00+07:00" author="assistant" task="change Registration @throws to \Throwable">
+        <summary>
+            Per the owner's correction (and the IDE suggestion), the Registration @throws tag now
+            declares \Throwable instead of \Exception: DB::beginTransaction() can raise \Error which
+            the catch(\Exception) does not cover, so it propagates without rollback. The dangling
+            duplicate @throws line left by an external edit was merged into the single tag.
+            Logic unchanged.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Services/BusinessService.php" reason="Docblock @throws tag only; description now distinguishes the rollback path (\Exception re-thrown after rollBack) from the uncaught \Error path."/>
+        </changes>
+        <verification>php -l reports no syntax errors.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-26T23:58:00+07:00" author="assistant" task="codify \Throwable PHPDoc rule in AGENTS.md">
+        <summary>
+            Owner confirmed the \Throwable correction is a standing convention, so it was written
+            into the AGENTS.md PHPDoc section: transaction-wrapping methods declare @throws \Throwable
+            because \Error from transaction setup escapes catch(\Exception) without rollback.
+            BusinessService::Registration already complies.
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="Added the transaction-wrapping @throws \Throwable bullet under the PHPDoc contract tags."/>
+        </changes>
+        <verification>No code change in this entry; prior php -l result for BusinessService.php stands.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T00:25:00+07:00" author="assistant" task="business registration API endpoint">
+        <summary>
+            Built the first real API endpoint: POST /api/business/register (public, JSON) with a new
+            BusinessController::register + BusinessRegisterRequest, wired to BusinessService::Registration
+            which now returns the created models. Response shape: 201 message+data (user_id, business_id,
+            slug), 422 Laravel validation bag, 500 generic message after rollback with the exception logged.
+            Owner-approved decisions: API surface (not web), logo as string path/URL (no upload),
+            service returns models, message+data envelope.
+        </summary>
+        <changes>
+            <change action="create" path="app/Http/Controllers/BusinessController.php" reason="Generated via php artisan make:controller; register() validates via Form Request, calls the service in try/catch (Throwable, logged), returns 201/500 JSON."/>
+            <change action="create" path="app/Http/Requests/BusinessRegisterRequest.php" reason="Generated via php artisan make:request; rules for owner fields (password confirmed, email unique:users) plus nested business.* profile including lat/long bounds and postal_code max 10; authorize() true."/>
+            <change action="edit" path="app/Services/BusinessService.php" reason="Registration now returns the three created models as an associative array (return type void to array; docblock @return updated) and writes the business address into the correct full_address column key instead of the nonexistent address key (owner-approved bugfix)."/>
+            <change action="edit" path="routes/api.php" reason="Added public POST /business/register before the existing auth:api GET /user."/>
+            <change action="edit" path="lang/en/business.php" reason="Added registration.success and registration.failed message keys."/>
+            <change action="create" path="lang/id/business.php" reason="Indonesian translations for the registration messages."/>
+            <change action="edit" path="docs/api.xml" reason="Created with its first endpoint entry (business-register) per the AGENTS.md deferred-creation rule; file previously existed but was empty."/>
+            <change action="edit" path="docs/architecture.xml" reason="Registered the two new app files and lang/id/business.php; refreshed stale summaries: BusinessService no longer placeholder, UserService store() not register(), VerificationCodeService line removed (file deleted in a prior task), api.xml status planned to implemented, routes and lang summaries."/>
+            <change action="edit" path="docs/memory.xml" reason="currentState: first API endpoint implemented; pending line narrowed to auth routes only; noted verification-code service deletion."/>
+        </changes>
+        <verification>php -l clean on all six changed/created PHP files; php artisan route:list shows POST api/business/register mapped to BusinessController@register; xmllint passes on all four docs XML files. End-to-end request NOT executed: no provisioned database (unique:users and the inserts need one) — DB-backed behavior remains unverified per docs/memory.xml environment.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T00:40:00+07:00" author="assistant" task="codify HTTP status constant rule and apply it">
+        <summary>
+            Owner added a standing rule: HTTP status codes must never be written as manual integer
+            literals in PHP; use Response::HTTP_* constants. Recorded as a new "HTTP Status Codes"
+            section in AGENTS.md (doc first, per workflow), then applied retroactively to
+            BusinessController. Vendor check showed the Response facade class does NOT declare the
+            constants, so AGENTS.md instructs importing Illuminate\Http\Response instead.
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="New HTTP Status Codes section with the constant rule, examples, and the correct import class."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="201 and 500 literals replaced with Response::HTTP_CREATED and Response::HTTP_INTERNAL_SERVER_ERROR; import Illuminate\Http\Response added."/>
+            <change action="edit" path="docs/memory.xml" reason="Code conventions principle now also links the AGENTS.md status-constant rule."/>
+        </changes>
+        <verification>php artisan tinker resolved both constants (201/500); php -l clean; grep confirms no remaining numeric status literals in the controller; xmllint passed after doc edits.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T00:50:00+07:00" author="assistant" task="codify response-message lang rule">
+        <summary>
+            Owner added a standing rule: user-facing response messages must never be hardcoded in
+            PHP; they live in lang/ files behind translation keys (configurable per locale, typos
+            fixed in one place). Recorded as a new "Response Messages" section in AGENTS.md.
+            Audit result: BusinessController already complies (both messages via __('business.registration.*')
+            present in en and id); routes/web.php dev-preview abort() messages remain literal but are
+            dev-only output outside the API surface — flagged to the owner, not changed (scoped rule).
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="New Response Messages section: lang/ keys via __(), all-locale coverage requirement, validation-message mechanism preserved."/>
+            <change action="edit" path="docs/memory.xml" reason="Code conventions principle links the new AGENTS.md rule."/>
+        </changes>
+        <verification>Grep audit of app/Http and routes for inline message literals; no code change needed in this session's files.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T01:10:00+07:00" author="assistant" task="complete SendVerificationCodeJob with user info and 3 purposes">
+        <summary>
+            Rewrote the job per owner approval: constructor now takes (User, VerificationCodeForEnum,
+            ?email) instead of a pre-built code model; handle() assembles the VerificationCode itself
+            (user linked via user()-&gt;associate, Str::uuid7, Str::random(8), expires 5 min), saves it
+            before mailing, then sends VerificationCodeMail. All three enum purposes (verify_email,
+            forgot_password, change_email) are supported end to end.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Jobs/SendVerificationCodeJob.php" reason="Job owns code creation; full PHPDoc contract with @throws QueryException on the insert."/>
+            <change action="edit" path="database/migrations/2026_12_26_045158_create_verification_code_table.php" reason="Owner-approved exception to the single-file scope: 'for' enum list widened with 'change_email' to match VerificationCodeForEnum; table never migrated so edited in place."/>
+        </changes>
+        <verification>php -l clean on both files; tinker check: constructor accepts the enum, job is serializable for the queue; lang/en/email.php already carries all three purpose keys used by the mailable subject. NOT verified: handle() end-to-end (save + mail) — needs a provisioned database. No existing callers referenced the old constructor (grep found none outside docs), so the signature change breaks nothing.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T01:40:00+07:00" author="assistant" task="switch verification emails from OTP to magic links">
+        <summary>
+            Owner-approved redesign, email pipeline scope only: verification emails now carry a
+            single-use magic link instead of an 8-char OTP. The record uuid is the token; the link is
+            FRONTEND_URL + per-purpose path (verify-email / reset-password / confirm-email) + uuid;
+            expiry raised per purpose (24h verify_email/change_email, 60min forgot_password).
+            Consumers (frontend routes + API endpoints) deliberately deferred to the auth-flow task.
+        </summary>
+        <changes>
+            <change action="edit" path="database/migrations/2026_12_26_045158_create_verification_code_table.php" reason="Dropped the string(8) code column; table never migrated so edited in place."/>
+            <change action="edit" path="app/Jobs/SendVerificationCodeJob.php" reason="No code generation; match-based per-purpose TTL; docblocks updated to link semantics."/>
+            <change action="edit" path="app/Mail/VerificationCodeMail.php" reason="New private verificationUrl() (services.frontend.url + purpose path + uuid) passed to the view via Content with(); full PHPDoc incl. UnhandledMatchException; docblocks on envelope/attachments."/>
+            <change action="edit" path="resources/views/emails/verification-code.blade.php" reason="Code box replaced by inline-styled CTA button anchored to $verificationUrl; purpose comment extended to all three."/>
+            <change action="edit" path="lang/en/email.php" reason="Intros reworded to press-the-button, action key added per purpose, disclaimer now link wording + single use."/>
+            <change action="edit" path="lang/id/email.php" reason="Same changes in Indonesian."/>
+            <change action="edit" path="config/services.php" reason="Added frontend.url from env FRONTEND_URL (default http://localhost:5173)."/>
+            <change action="edit" path=".env.example" reason="FRONTEND_URL entry with comment."/>
+            <change action="edit" path="docs/architecture.xml" reason="Job, Mail, view, services.php summaries refreshed for the link flow."/>
+            <change action="edit" path="docs/memory.xml" reason="New decision entry, glossary term rewritten, current state updated; deferred consumer work recorded in pending."/>
+        </changes>
+        <verification>php -l clean on all six PHP files; tinker render of VerificationCodeMail for 3 purposes x en/id: correct hrefs (e.g. http://localhost:5173/reset-password/{uuid}) and no OTP wording left (kode/following code); grep found no remaining ->code references in app/. NOT verified: job handle() DB insert (no provisioned database); dev preview route still sets a now-unused code attribute (harmless, file untouched). xmllint passed on all XML docs.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T02:00:00+07:00" author="assistant" task="business registration success email (job, mail, blade)">
+        <summary>
+            Created the requested trio informing owners that business registration succeeded:
+            queued job, mailable and inline-styled blade email. The email carries the frontend access
+            URL {FRONTEND_URL}/business/{slug}/login and an urgent permit-verification checklist built
+            from all BusinessPermitTypeEnum labels (NIB etc.), fully translated en + id.
+            Owner decisions: slug instead of uuid (businesses table has no uuid column; offered to add
+            one but slug was chosen as the public identifier), correct spelling /business/, and NO
+            dispatch wiring yet — the job is intentionally not called from BusinessController.
+        </summary>
+        <changes>
+            <change action="create" path="app/Jobs/SendBusinessWelcomeJob.php" reason="Generated via php artisan make:job; takes (Businesses, User), mails BusinessWelcomeMail to the owner email; full PHPDoc contract incl. transport-failure @throws."/>
+            <change action="create" path="app/Mail/BusinessWelcomeMail.php" reason="Generated via php artisan make:mail; ShouldQueue; private businessAccessUrl() assembles services.frontend.url + /business/{slug}/login and passes it to the view via Content with(); subject from email.business_welcome."/>
+            <change action="create" path="resources/views/emails/business-welcome.blade.php" reason="Same card skeleton as the verification email (inline styles only): heading, greeting, intro naming the business, access button, permit checklist looping BusinessPermitTypeEnum cases via label(), urgency closing line, shared footer."/>
+            <change action="edit" path="lang/en/email.php" reason="Added business_welcome group (subject, heading, intro with :business, action, checklist_heading, checklist_note, closing)."/>
+            <change action="edit" path="lang/id/email.php" reason="Indonesian business_welcome group."/>
+            <change action="edit" path="lang/id/business.php" reason="Added permit_type label section so checklist items render Indonesian in id emails (labels resolve via BusinessPermitTypeEnum::label())."/>
+            <change action="edit" path="docs/architecture.xml" reason="Registered the three new files; stale summaries fixed as part of maintenance: VerificationCode model still mentioned the dropped code column; lang group notes updated."/>
+        </changes>
+        <verification>php -l clean on both new classes and all three lang files; tinker render of BusinessWelcomeMail in en and id: href http://localhost:5173/business/bengkit-berkah-Ab12Cd34Ef/login, no unresolved lang keys, permit labels correct per locale (Nomor Induk Berusaha (NIB) in id); job serializes for the queue. NOT verified: actual delivery (mail log driver only) and the job is never dispatched yet by design — wiring awaits the owner. xmllint passed on all XML docs.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T02:20:00+07:00" author="assistant" task="adopt git commit conventions and split-commit the backlog">
+        <summary>
+            Owner confirmed the assistant may commit locally under their configured git identity
+            and set the standing convention: messages use "[status] lowercase imperative description"
+            (feat/fix/docs/style/refactor/test/chore + optional perf/ci/build/revert), auto-commit once
+            about 5 files changed, one topic per commit, never push unasked. Written to AGENTS.md
+            "Git Commits" and linked from memory.xml. The 44-path dirty backlog (pending work from this
+            and the previous session) is split into six topic commits executed right after this entry:
+            chore(gitignore), feat(passport auth), refactor(magic-link verification),
+            feat(business registration api), feat(business welcome email), docs(project documentation).
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="New Git Commits section; also refreshed the stale api.xml row in the Documentation System table (the file now exists with its first endpoint)."/>
+            <change action="edit" path="docs/memory.xml" reason="New Git commit conventions principle linking the AGENTS.md section."/>
+            <change action="edit" path=".gitignore" reason="Added /.qwen/ alongside the other editor/tool directories."/>
+            <change action="edit" path="docs/log.xml" reason="This entry."/>
+        </changes>
+        <verification>Pre-checks (read-only): git user.name configured under the owner account, user.email present (value not read), no active hooks, HEAD d63cf45 equals origin/main so all commits stay local. Post-commit: git status clean, git log shows the six messages in order; xmllint on all XML docs.</verification>
+    </entry>
+
+</log>

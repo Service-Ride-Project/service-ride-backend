@@ -20,4 +20,68 @@
   - `@param <type> $name` for every parameter: expected type, allowed values/units, and null semantics.
   - `@return <type>`: what the value is, including what null/false/empty mean.
   - `@throws <Class>`: every exception the function can raise, including implicit ones (e.g. `QueryException` from database writes), with the trigger condition.
+  - For methods wrapping a DB transaction, declare `@throws \Throwable`, never just `\Exception`: transaction setup (e.g. `DB::beginTransaction()` on a dead connection) can raise `\Error`, which a `catch (\Exception)` block re-throws without rollback (IDE-flagged rule, 2026-12-26).
+
+## HTTP Status Codes
+
+- Never write HTTP status codes as manual integer literals in PHP code.
+- Always use the framework constants, e.g. `Response::HTTP_CREATED` instead of `201`, `Response::HTTP_UNPROCESSABLE_ENTITY` instead of `422`, `Response::HTTP_INTERNAL_SERVER_ERROR` instead of `500`. Import the constant-carrying class `Illuminate\Http\Response` (inherits them from Symfony's `Response`); the `Illuminate\Support\Facades\Response` facade does NOT define them. The constant name documents the intent.
+
+## Response Messages
+
+- Never write user-facing response message strings manually in PHP code (controllers, routes, mailable bodies, etc.).
+- Put them in `lang/` files and reference them via translation keys, e.g. `__('business.registration.success')` backed by `lang/en/business.php` and `lang/id/business.php` — so every language is configurable and even a typo is fixed in one place, not in code.
+- When adding a new response message key, add it to ALL supported locales (`en`, `id`).
+- Validation messages already come from `lang/*/validation.php` via rule strings; keep using that mechanism instead of inline custom message literals.
+
+## Documentation System
+
+Four XML files in `docs/` are maintained by the AI assistant as living project memory:
+
+| File | Purpose | Update trigger |
+|---|---|---|
+| `docs/log.xml` | Append-only change journal: what changed, when, why, verification result. | **Mandatory**: after ANY task requested by the user that modifies code or repository files, append one entry (timestamp, task, summary, per-file changes). Never rewrite or delete past entries. |
+| `docs/memory.xml` | Durable decisions, the user's standing rules, glossary, environment facts, current state. | Whenever the user states a rule, preference, or decision that should survive the session, record it immediately so they never repeat it. Mark superseded entries instead of deleting. |
+| `docs/architecture.xml` | Folder/file inventory with one-line purposes and stack summary. | **Mandatory**: whenever a file or folder is added, removed, renamed, or changes role. |
+| `docs/api.xml` | Endpoint registry: one `<endpoint>` per route with method, path, auth guard, request contract (Form Request fields + rules), and every response status with its meaning. | **Mandatory**: whenever an API route is added, changed, or removed. Created 2026-12-26 together with the first endpoint (`business-register`); update in place on later changes. |
+
+### docs/api.xml entry format
+
+Illustrative example only — the endpoint shown is not implemented yet:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<api project="ServiceRideBackend" updated="YYYY-MM-DD">
+    <endpoint id="auth-register" method="POST" path="/api/register"
+              auth="public" handler="AuthController@registerUser" status="planned">
+        <request class="App\Http\Requests\AuthRegisterUserRequest">
+            <field name="name"  type="string" rules="required|string|max:255"/>
+            <field name="email" type="string" rules="required|email|max:255|unique:users"/>
+        </request>
+        <response status="201" summary="account created; verification email queued">
+            {"data": {"user_id": 1}}
+        </response>
+        <response status="422" summary="validation failed (see request rules)"/>
+    </endpoint>
+</api>
+```
+
+Every endpoint entry must carry: `id`, `method`, `path`, `auth` (guard or "public"), `handler`, `status` (planned|implemented|removed — never delete entries, flip status), a `<request>` contract when input exists, and one `<response>` per HTTP status the code can return, each with a meaningful `summary`. Escape `&` inside JSON bodies as `&amp;`.
+
+Rules:
+
+- New doc files or doc-role changes must be registered in the table above in the same task that creates them.
+- XML hygiene: UTF-8 declaration; escape `&` as `&amp;`; never use a double hyphen inside comments; validate every change with `xmllint --noout docs/*.xml`.
+- Content in these files is in English, consistent with the Coding Language rule.
+- `README.md` is legacy boilerplate; these files plus AGENTS.md are the documentation source of truth.
+
+## Git Commits
+
+- Commit message format: `[status] lowercase imperative description in English`, one line, where `[status]` is one of:
+  - Main: `feat` (new feature), `fix` (bug fix), `docs` (documentation), `style` (formatting/whitespace, not CSS), `refactor` (code change without new feature or fix), `test` (add/update tests), `chore` (maintenance, config, dependencies).
+  - Optional: `perf` (performance), `ci` (CI/CD config), `build` (build system or dependencies), `revert` (revert a previous commit).
+  - Examples: `[feat] add business registration endpoint`, `[fix] resolve booking date validation error`, `[chore] update Laravel Passport to latest version`.
+- Cadence: the assistant commits on its own once about 5 files have changed (code or docs) since the last commit; a user request to commit is always honored. Stage only the files belonging to the current logical topic — one commit per topic, never a mixed mega-commit.
+- Never push, amend/rebase, or rewrite published history without the owner's explicit ask; local commits only by default.
+- Never commit anything covered by `.gitignore` (the local tool folder `/.qwen/` is ignored).
 
