@@ -283,4 +283,24 @@
         <verification>php artisan test: 9 passed / 34 assertions / 0 failed on sqlite in-memory (real end-to-end HTTP through the full stack including the businesses_id fatal fix, which the old DB-free checks could never have caught); php -l clean on all eight changed/created PHP files; route:list shows the new routes. Not covered: live pgsql behavior and actual email delivery (log driver). Commits follow the AGENTS.md convention as feat/test/docs topics.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T03:40:00+07:00" author="assistant" task="convert api.xml into a swagger-style consumer contract">
+        <summary>
+            Owner rule: docs/api.xml must describe literally the URL, request and response only — no
+            controller/handler, FormRequest class, job or other backend references — because the file
+            will be moved into the frontend repository once the API is complete; style target is
+            "like Swagger". All five endpoint entries were rewritten accordingly: endpoint summary
+            elements, typed fields with required/format/client-readable constraints/examples (Laravel
+            rule syntax translated, e.g. unique:users to "must not be registered yet"), and a real
+            example body for every status including the 422 error bag; internal wording in summaries
+            (transactions, queue names, lang keys) replaced with observable behavior.
+        </summary>
+        <changes>
+            <change action="edit" path="docs/api.xml" reason="Full rewrite to the consumer-facing swagger-style format; handler/class attributes removed everywhere."/>
+            <change action="edit" path="AGENTS.md" reason="docs/api.xml table row and entry-format section updated: example now shows summary/typed fields/example bodies, and an explicit consumer-facing-only ban paragraph was added."/>
+            <change action="edit" path="docs/architecture.xml" reason="api.xml row re-worded as frontend-facing contract slated to move to the frontend repo."/>
+            <change action="edit" path="docs/memory.xml" reason="New decision entry superseding the handler/class fields of the previous format."/>
+        </changes>
+        <verification>xmllint --noout on all four docs XML files; no code changed so the test suite result stands. Spot-check: grep for handler=, class=, Controller@ in api.xml returns nothing.</verification>
+    </entry>
+
 </log>

@@ -135,7 +135,7 @@
             <file name="log.xml" summary="Append-only change journal; one entry per code-changing task."/>
             <file name="memory.xml" summary="Durable decisions, standing rules, glossary, environment facts, current state."/>
             <file name="architecture.xml" summary="This map: folders, files, purposes, stack."/>
-            <file name="api.xml" status="implemented" summary="Endpoint registry (method, path, guard, request contract, responses per status). Created 2026-12-26 with the first endpoint (business-register); format in AGENTS.md."/>
+            <file name="api.xml" status="implemented" summary="Consumer-facing API contract in the spirit of OpenAPI/Swagger: typed fields, client-friendly constraints, example body per response status; free of backend internals because it will be moved to the frontend repository once complete. Format in AGENTS.md."/>
         </path>
 
         <path value="tests/" purpose="PHPUnit suites.">

@@ -43,30 +43,35 @@ Four XML files in `docs/` are maintained by the AI assistant as living project m
 | `docs/log.xml` | Append-only change journal: what changed, when, why, verification result. | **Mandatory**: after ANY task requested by the user that modifies code or repository files, append one entry (timestamp, task, summary, per-file changes). Never rewrite or delete past entries. |
 | `docs/memory.xml` | Durable decisions, the user's standing rules, glossary, environment facts, current state. | Whenever the user states a rule, preference, or decision that should survive the session, record it immediately so they never repeat it. Mark superseded entries instead of deleting. |
 | `docs/architecture.xml` | Folder/file inventory with one-line purposes and stack summary. | **Mandatory**: whenever a file or folder is added, removed, renamed, or changes role. |
-| `docs/api.xml` | Endpoint registry: one `<endpoint>` per route with method, path, auth guard, request contract (Form Request fields + rules), and every response status with its meaning. | **Mandatory**: whenever an API route is added, changed, or removed. Created 2026-12-26 together with the first endpoint (`business-register`); update in place on later changes. |
+| `docs/api.xml` | Frontend-facing API contract: one `<endpoint>` per route with method, path, auth, request fields + rules, and every response status with its meaning — strictly what an API consumer can observe; no backend internals. | **Mandatory**: whenever an API route is added, changed, or removed. Created 2026-12-26 together with the first endpoint (`business-register`); update in place on later changes. |
 
 ### docs/api.xml entry format
 
-Illustrative example only — the endpoint shown is not implemented yet:
+Swagger/OpenAPI in spirit, XML in syntax. Illustrative example only — the endpoint shown is not implemented yet:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<api project="ServiceRideBackend" updated="YYYY-MM-DD">
+<api project="ServiceRideBackend" updated="YYYY-MM-DD" spec="1">
     <endpoint id="auth-register" method="POST" path="/api/register"
-              auth="public" handler="AuthController@registerUser" status="planned">
-        <request class="App\Http\Requests\AuthRegisterUserRequest">
-            <field name="name"  type="string" rules="required|string|max:255"/>
-            <field name="email" type="string" rules="required|email|max:255|unique:users"/>
+              auth="public" status="planned">
+        <summary>what the endpoint does from the caller's point of view</summary>
+        <request content-type="application/json">
+            <field name="name"  type="string" required="true" constraints="max 255" example="Rovino"/>
+            <field name="email" type="string" required="true" format="email" constraints="max 255; must not be registered yet" example="rovino@example.test"/>
         </request>
         <response status="201" summary="account created; verification email queued">
-            {"data": {"user_id": 1}}
+            {"message": "ok", "data": {"user_id": 1}}
         </response>
-        <response status="422" summary="validation failed (see request rules)"/>
+        <response status="422" summary="validation failed; errors object keyed by field">
+            {"message": "The given data was invalid.", "errors": {"email": ["The email has already been taken."]}}
+        </response>
     </endpoint>
 </api>
 ```
 
-Every endpoint entry must carry: `id`, `method`, `path`, `auth` (guard or "public"), `handler`, `status` (planned|implemented|removed — never delete entries, flip status), a `<request>` contract when input exists, and one `<response>` per HTTP status the code can return, each with a meaningful `summary`. Escape `&` inside JSON bodies as `&amp;`.
+Every endpoint entry must carry: `id`, `method`, `path`, `auth` ("public" or the credential the client must send), `status` (planned|implemented|removed — never delete entries, flip status), a `<summary>`, a `<request>` with typed `<field>`s (`required`, human-readable `constraints`, `example`) when input exists, and one `<response>` per status the client can receive — each with a meaningful `summary` AND a real example body. Escape `&` inside JSON bodies as `&amp;`.
+
+**Consumer-facing only.** `docs/api.xml` is written to be handed to the frontend team when the API is finished (it will be moved to their repository), so it must contain nothing about server internals: no controller/handler names, no FormRequest or model classes, no jobs, services, enums, lang keys, table or column names, or Laravel rule syntax. Describe observable behavior and client-friendly constraints instead ("must not be registered yet", not `unique:users`), and let the endpoint-to-code mapping live in the routes files and `docs/architecture.xml`.
 
 Rules:
 
