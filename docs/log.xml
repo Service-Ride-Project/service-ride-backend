@@ -481,6 +481,26 @@
         </changes>
         <verification>php artisan test: 22 passed / 138 assertions / 0 failed - includes MarketplaceSchemaTest which actually RUNS every new migration (sqlite RefreshDatabase) and persists a two-shop order, escrow platform wallet, variant pivot read-back, morph ledger reference and the cart unique constraint; php -l clean on all 37 new PHP files; xmllint on docs XML. Not covered: pgsql-specific jsonb/index behavior (migrations are portable Laravel constructs) and any HTTP layer (none exists for these tables yet, by design).</verification>
     </entry>
+
+    <entry timestamp="2026-12-27T16:10:00+07:00" author="owner" task="products.has_variant switch and sku semantics">
+        <summary>
+            Owner-designed addition clarifying the product/option/variant split: products.has_variant
+            (boolean, default false) marks whether a listing sells through variants at all. False for
+            single-unit spare parts (kampas rem depan Avanza): products.sku is the sellable code and
+            products.stock governs availability. True for family listings (Shell Helix grades/viscosities):
+            the sellable code and stock live on product_variants, and products.sku (now nullable) is an
+            optional group/SPU identifier. This also resolves the double-SKU ambiguity raised in review.
+            A stray duplicate entry-closing tag found in log.xml during validation was removed.
+        </summary>
+        <changes>
+            <change action="edit" path="database/migrations/2026_12_26_192604_create_products_table.php" reason="sku made nullable with semantics comment; has_variant boolean default false added; stock comment reworded."/>
+            <change action="edit" path="app/Models/Product.php" reason="Docblock states the has_variant consequences for sku and authoritative stock; has_variant cast to boolean."/>
+            <change action="edit" path="tests/Feature/MarketplaceSchemaTest.php" reason="Graph test now models both shapes: Shell-Helix variant product (has_variant true, option Viskositas, variant HELIX-ULTRA-0W20) plus a no-variant kampas rem product; flag/stock/value assertions extended; cart test product marked has_variant."/>
+            <change action="edit" path="docs/architecture.xml" reason="Product model line describes the has_variant switch semantics."/>
+            <change action="edit" path="docs/memory.xml" reason="Marketplace decision entry updated with the has_variant seller-intent switch."/>
+            <change action="edit" path="docs/log.xml" reason="This entry; removed the duplicated closing entry tag found by xmllint."/>
+        </changes>
+        <verification>php artisan test: 22 passed / 141 assertions / 0 failed on sqlite (migrations re-run from scratch by RefreshDatabase, both product shapes persist and read back); php -l clean on the three changed PHP files; xmllint had caught and now clears the log.xml tag duplication.</verification>
     </entry>
 
 </log>

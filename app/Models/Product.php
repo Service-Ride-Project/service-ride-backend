@@ -10,10 +10,13 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 /**
  * Marketplace listing owned by one business.
  *
- * Stock rule: while a product has active variants, product stock is derived
- * (sum of active variant stock) and is NOT authoritative — availability and
- * checkout must check ProductVariant::stock for the chosen variant, so a
- * listed "in stock" product can never sell a sold-out variant.
+ * `has_variant` marks listings whose sellable unit is a ProductVariant
+ * (e.g. Shell oil families sold per grade/viscosity). Consequences:
+ * - has_variant true:  sku optional (group/SPU code), stock NOT
+ *   authoritative — availability and checkout read ProductVariant::stock,
+ *   so a listed "in stock" product can never sell a sold-out variant.
+ * - has_variant false: sku is the sellable item code (e.g. Avanza front
+ *   brake pads) and products.stock governs availability.
  */
 class Product extends Model
 {
@@ -61,6 +64,7 @@ class Product extends Model
         return [
             'price' => 'decimal:2',
             'compare_at_price' => 'decimal:2',
+            'has_variant' => 'boolean',
             'deleted_at' => 'datetime',
         ];
     }

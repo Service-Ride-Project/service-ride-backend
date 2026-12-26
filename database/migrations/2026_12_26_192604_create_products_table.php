@@ -14,13 +14,18 @@ return new class extends Migration
             $table->foreignId('category_id')->constrained('categories');
             $table->string('name');
             $table->string('slug')->unique();
-            $table->string('sku');
+            // Required when has_variant is false (single sellable item, e.g.
+            // front brake pads for Avanza); with variants the sellable code
+            // lives on product_variants.sku and this may stay null or act as
+            // a group/SPU code (e.g. "Shell Helix").
+            $table->string('sku')->nullable();
+            $table->boolean('has_variant')->default(false);
             $table->longText('description')->nullable();
             $table->decimal('price', 15, 2)->unsigned();
             $table->decimal('compare_at_price', 15, 2)->unsigned()->nullable();
             $table->unsignedInteger('stock')->default(0);
-            // Stock is authoritative only for products WITHOUT variants;
-            // once variants exist the sum of active variant stock rules.
+            // Authoritative only when has_variant is false; variant-backed
+            // products sell per ProductVariant::stock.
             $table->unsignedInteger('weight')->nullable(); // grams, courier billing input
             $table->string('condition')->default('new'); // new | used
             $table->string('status')->default('draft'); // draft | active | archived

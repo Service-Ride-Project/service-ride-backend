@@ -44,7 +44,7 @@
             <file name="WalletTransaction.php" class="App\Models\WalletTransaction" summary="Immutable ledger (topup/withdrawal/purchase/refund/settlement) with amount, fee, balance_after, nullable morph reference and payment method."/>
             <file name="PaymentMethod.php" class="App\Models\PaymentMethod" summary="Wallet channel (bank/e-money) with independent topup/withdrawal fees (flat|percent) and amount limits."/>
             <file name="Category.php" class="App\Models\Category" summary="Product category, self-referencing parent_id hierarchy, unique slug."/>
-            <file name="Product.php" class="App\Models\Product" summary="Marketplace listing (business + category); SoftDeletes; stock authoritative only without variants; images/options/variants relations; status draft|active|archived."/>
+            <file name="Product.php" class="App\Models\Product" summary="Marketplace listing (business + category); SoftDeletes; has_variant switch: false = sku+stock on the product, true = sellable unit is the variant (sku optional as group code, variant stock authoritative); status draft|active|archived."/>
             <file name="ProductImage.php" class="App\Models\ProductImage" summary="Product gallery image (path, sort_order, is_primary); cascade on product delete."/>
             <file name="ProductOption.php" class="App\Models\ProductOption" summary="Seller-defined option group (e.g. Warna) with position ordering."/>
             <file name="ProductOptionValue.php" class="App\Models\ProductOptionValue" summary="Value within an option (e.g. Merah); belongsToMany variants via product_variant_values."/>

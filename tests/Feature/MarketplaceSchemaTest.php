@@ -45,31 +45,45 @@ class MarketplaceSchemaTest extends TestCase
         $parent = Category::create(['name' => 'Spare Part', 'slug' => 'spare-part']);
         $child = Category::create(['name' => 'Rem', 'slug' => 'rem', 'parent_id' => $parent->id]);
 
-        // Product with images, normalized options and one variant.
+        // Variant-backed listing (Shell-style family): parent sku is a
+        // group/SPU code, the variant carries the sellable code + stock.
         $product = Product::create([
             'business_id' => $shopA->id,
             'category_id' => $child->id,
-            'name' => 'Kampas Rem Brembo',
-            'slug' => 'kampas-rem-brembo',
-            'sku' => 'BRM-1',
+            'name' => 'Shell Helix',
+            'slug' => 'shell-helix',
+            'sku' => 'SHELL-HELIX',
+            'has_variant' => true,
             'price' => '250000.00',
-            'stock' => 10,
             'weight' => 800,
         ]);
-        $product->images()->create(['path' => 'brm-1.jpg', 'is_primary' => true]);
-        /** @var ProductOption $color */
-        $color = $product->options()->create(['name' => 'Warna']);
-        $red = $color->values()->create(['name' => 'Merah']);
+        $product->images()->create(['path' => 'helix.jpg', 'is_primary' => true]);
+        /** @var ProductOption $viscosity */
+        $viscosity = $product->options()->create(['name' => 'Viskositas']);
+        $thin = $viscosity->values()->create(['name' => '0W-20']);
         $variant = ProductVariant::create([
             'product_id' => $product->id,
-            'sku' => 'BRM-1-MERAH',
-            'label' => 'Merah',
+            'sku' => 'HELIX-ULTRA-0W20',
+            'label' => 'Helix Ultra 0W-20',
             'price' => '260000.00',
             'stock' => 3,
         ]);
         ProductVariantValue::create([
             'product_variant_id' => $variant->id,
-            'product_option_value_id' => $red->id,
+            'product_option_value_id' => $thin->id,
+        ]);
+
+        // Single-unit listing (no variants): sku + stock on the product.
+        $plain = Product::create([
+            'business_id' => $shopA->id,
+            'category_id' => $child->id,
+            'name' => 'Kampas Rem Depan Avanza',
+            'slug' => 'kampas-rem-depan-avanza',
+            'sku' => 'BRM-AVZ-F',
+            'has_variant' => false,
+            'price' => '150000.00',
+            'stock' => 10,
+            'weight' => 400,
         ]);
 
         // Cart spanning two shops.
@@ -107,8 +121,8 @@ class MarketplaceSchemaTest extends TestCase
             'product_variant_id' => $variant->id,
             'product_name' => $product->name,
             'sku' => $variant->sku,
-            'variant_label' => 'Merah',
-            'variant_attributes' => ['warna' => 'Merah'],
+            'variant_label' => 'Helix Ultra 0W-20',
+            'variant_attributes' => ['viskositas' => '0W-20'],
             'unit_price' => '260000.00',
             'quantity' => 2,
             'subtotal' => '520000.00',
@@ -160,8 +174,11 @@ class MarketplaceSchemaTest extends TestCase
         $this->assertNull($platform->fresh()->business_id);
         $this->assertSame('150000.00', $userWallet->fresh()->balance);
         $this->assertTrue($child->parent->is($parent));
-        $this->assertSame('Merah', $variant->fresh()->values->first()->name);
-        $this->assertSame(1, $color->values()->count());
+        $this->assertTrue($product->fresh()->has_variant);
+        $this->assertFalse($plain->fresh()->has_variant);
+        $this->assertSame(10, $plain->fresh()->stock);
+        $this->assertSame('0W-20', $variant->fresh()->values->first()->name);
+        $this->assertSame(1, $viscosity->values()->count());
         $this->assertSame('260000.00', $variant->fresh()->price);
 
         $order = $order->fresh();
@@ -188,6 +205,7 @@ class MarketplaceSchemaTest extends TestCase
             'name' => 'Oli 10W40',
             'slug' => 'oli-10w40',
             'sku' => 'OLI-1',
+            'has_variant' => true,
             'price' => '45000.00',
         ]);
         $cart = Cart::create(['user_id' => $user->id]);
