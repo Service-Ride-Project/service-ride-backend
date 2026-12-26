@@ -17,6 +17,25 @@ return [
     'password' => 'The provided password is incorrect.',
     'throttle' => 'Too many login attempts. Please try again in :seconds seconds.',
 
+    'register' => [
+        'success' => 'Account created. A verification link has been sent to your email.',
+        'failed' => 'Registration failed. Please try again.',
+    ],
+
+    'login' => [
+        'success' => 'Logged in successfully.',
+        'email_unverified' => 'Your email address is not verified yet. Check your inbox for the verification link.',
+        'blocked' => 'This account has been blocked.',
+        'use_business_login' => 'This is a business account. Sign in through the business login page instead.',
+        'not_business_account' => 'This account is not a business account.',
+        'unknown_business' => 'Business not found.',
+        'not_member' => 'This account is not a member of that business.',
+    ],
+
+    'forgot_password' => [
+        'sent' => 'If that email is registered, a password reset link has been sent.',
+    ],
+
     'verification' => [
         'invalid_token' => 'The verification link is not valid.',
         'used_token' => 'This verification link has already been used.',

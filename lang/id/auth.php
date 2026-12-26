@@ -6,6 +6,25 @@ return [
     'password' => 'Kata sandi yang diberikan salah.',
     'throttle' => 'Terlalu banyak percobaan login. Silakan coba lagi dalam :seconds detik.',
 
+    'register' => [
+        'success' => 'Akun berhasil dibuat. Tautan verifikasi telah dikirim ke email Anda.',
+        'failed' => 'Registrasi gagal. Silakan coba lagi.',
+    ],
+
+    'login' => [
+        'success' => 'Berhasil login.',
+        'email_unverified' => 'Alamat email Anda belum diverifikasi. Periksa kotak masuk Anda untuk tautan verifikasi.',
+        'blocked' => 'Akun ini telah diblokir.',
+        'use_business_login' => 'Ini adalah akun bisnis. Masuk melalui halaman login bisnis terkait.',
+        'not_business_account' => 'Akun ini bukan akun bisnis.',
+        'unknown_business' => 'Bisnis tidak ditemukan.',
+        'not_member' => 'Akun ini bukan anggota dari bisnis tersebut.',
+    ],
+
+    'forgot_password' => [
+        'sent' => 'Jika email tersebut terdaftar, tautan pengaturan ulang kata sandi telah dikirim.',
+    ],
+
     'verification' => [
         'invalid_token' => 'Tautan verifikasi tidak valid.',
         'used_token' => 'Tautan verifikasi ini sudah pernah digunakan.',

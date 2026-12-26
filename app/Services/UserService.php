@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Enums\UserStatusEnum;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Str;
 
 /**
  * User account operations.
@@ -16,16 +15,76 @@ class UserService
     {
     }
 
+    /**
+     * Creates a plain (not business) user account.
+     *
+     * @param string $name Display name.
+     * @param string $email Unique login email; uniqueness must be validated
+     *        by the caller (Form Request rule), otherwise the insert throws.
+     * @param string $password Plain-text password; hashed here before storage.
+     * @return User The persisted account with database id set.
+     * @throws \Illuminate\Database\QueryException On a failed insert, e.g. a
+     *         duplicate email racing past the caller's uniqueness check.
+     */
     public function store($name, $email, $password): User
     {
         $user = User::create([
-            'uuid' => Str::uuid7(),
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),
         ]);
 
         return $user;
+    }
+
+    /**
+     * Finds an account by its exact email address.
+     *
+     * @param string $email The login email to look up.
+     * @return User|null The account, or null when no such email is registered.
+     */
+    public function findByEmail(string $email): ?User
+    {
+        return User::query()->where('email', $email)->first();
+    }
+
+    /**
+     * Authenticates email + plain password credentials.
+     *
+     * Deliberately silent about WHY it fails: unknown email and wrong
+     * password both return null so callers cannot enumerate accounts.
+     *
+     * @param string $email Claimed login email.
+     * @param string $password Claimed plain-text password.
+     * @return User|null The matching account, or null on any credential
+     *         mismatch. Does not check verification or block status.
+     */
+    public function verifyCredentials(string $email, string $password): ?User
+    {
+        $user = $this->findByEmail($email);
+
+        return $user !== null && Hash::check($password, $user->password) ? $user : null;
+    }
+
+    /**
+     * Whether a successfully authenticated user may hold a session.
+     *
+     * @param User $user The credential-verified account.
+     * @return string|null 'blocked' when the account status is Blocked,
+     *         'unverified' when its email was never confirmed, or null when
+     *         login may proceed. Blocked is checked first so a blocked
+     *         account never learns it merely missed verification.
+     */
+    public function loginGate(User $user): ?string
+    {
+        if ((int) $user->status === UserStatusEnum::Blocked->value) {
+            return 'blocked';
+        }
+        if ($user->email_verified_at === null) {
+            return 'unverified';
+        }
+
+        return null;
     }
 
     /**

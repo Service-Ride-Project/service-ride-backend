@@ -106,5 +106,33 @@ class BusinessService
             ->first();
     }
 
+    /**
+     * Finds a business by its public slug.
+     *
+     * @param string $slug Slug path segment, e.g. from /business/{slug}/login.
+     * @return \App\Models\Businesses|null The business, or null when the slug
+     *         belongs to no (non-soft-deleted) business.
+     */
+    public function findBySlug(string $slug): ?Businesses
+    {
+        return Businesses::query()->where('slug', $slug)->first();
+    }
+
+    /**
+     * The membership link between a user and one specific business.
+     *
+     * @param \App\Models\User $user The authenticated account.
+     * @param \App\Models\Businesses $business The business being signed into.
+     * @return \App\Models\EmployeeBusiness|null The pivot row (role cast to
+     *         EmployeeBusinessEnum) or null when the user is not a member.
+     */
+    public function membership(User $user, Businesses $business): ?EmployeeBusiness
+    {
+        return EmployeeBusiness::query()
+            ->where('user_id', $user->id)
+            ->where('businesses_id', $business->id)
+            ->first();
+    }
+
 
 }
