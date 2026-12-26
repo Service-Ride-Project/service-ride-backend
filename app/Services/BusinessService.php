@@ -2,6 +2,12 @@
 
 namespace App\Services;
 
+use App\Enums\EmployeeBusinessEnum;
+use App\Models\Businesses;
+use App\Models\EmployeeBusiness;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 class BusinessService
@@ -12,10 +18,74 @@ class BusinessService
     }
 
 
-    public function Registration(string $name): void
+    /**
+     * Registers a business owner in a single transaction: creates the User,
+     * a Businesses row whose slug is generated from the business name plus a
+     * random suffix, and an EmployeeBusiness link assigning the user the
+     * EmployeeBusinessEnum::OWNER role. Performs no input validation — every
+     * key listed below must already exist in the arrays. On failure the
+     * transaction is rolled back, leaving no partial records.
+     *
+     * @param array{name: string, email: string, password: string} $dataUser
+     *        Owner account data: display name, email (must be unique), and
+     *        plain-text password, hashed with Hash::make before storage.
+     *        No key may be missing or null.
+     * @param array{name: string, desc: ?string, logo: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
+     *        Business profile data: name (also seeds the unique slug),
+     *        optional description and logo path, province/city identifiers
+     *        stored as unsigned integers, address text, WGS84 coordinates as
+     *        floats, and a postal code string of at most 10 characters.
+     *        Only desc and logo are nullable.
+     * @return array{user: \App\Models\User, business: \App\Models\Businesses, employee: \App\Models\EmployeeBusiness}
+     *         The three created models in commit order; the caller receives
+     *         persisted instances with their database ids set.
+     * @throws \Throwable Any failure inside the transaction propagates to the
+     *         caller: \Exception subclasses (e.g. \Illuminate\Database\QueryException
+     *         when an insert fails — duplicate email or a NOT NULL violation caused
+     *         by a missing or invalid field) are re-thrown after rollback, while
+     *         \Error (e.g. from DB::beginTransaction() when the connection fails)
+     *         escapes the catch and propagates without an explicit rollback.
+     */
+    public function Registration(array $dataUser, array $dataBusiness): array
     {
-        $slug = Str::slug($name) . '-' . Str::random(6);
+        DB::beginTransaction();
+        try {
+            $user = User::create([
+                'name' => $dataUser['name'],
+                'email' => $dataUser['email'],
+                'password' => Hash::make($dataUser['password']),
+            ]);
 
+            $business = Businesses::create([
+                'slug' => Str::slug($dataBusiness['name'], '-') . '-' . Str::random(10),
+                'name' => $dataBusiness['name'],
+                'desc' => $dataBusiness['desc'],
+                'logo' => $dataBusiness['logo'],
+                'province_id' => $dataBusiness['province_id'],
+                'city_id' => $dataBusiness['city_id'],
+                'full_address' => $dataBusiness['full_address'],
+                'latitude' => $dataBusiness['latitude'],
+                'longitude' => $dataBusiness['longitude'],
+                'postal_code' => $dataBusiness['postal_code'],
+            ]);
+
+            $employee = EmployeeBusiness::create([
+                'user_id' => $user->id,
+                'business_id' => $business->id,
+                'role' => EmployeeBusinessEnum::OWNER,
+            ]);
+
+            DB::commit();
+
+            return [
+                'user' => $user,
+                'business' => $business,
+                'employee' => $employee,
+            ];
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
+        }
     }
 
 

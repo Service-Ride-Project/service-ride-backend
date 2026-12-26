@@ -9,7 +9,6 @@ return new class extends Migration {
     {
         Schema::create('employee_business', function (Blueprint $table) {
             $table->id();
-            $table->string('nama');
             $table->foreignId('user_id')->constrained('users');
             $table->foreignId('businesses_id')->constrained('businesses');
             $table->unsignedTinyInteger('role');

@@ -1,6 +1,5 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -14,7 +13,6 @@ return new class extends Migration {
             $table->string('name');
             $table->longText('desc')->nullable();
             $table->string('logo')->nullable();
-            $table->foreignIdFor(User::class, "owner_id")->constrained("users", "id")->cascadeOnDelete();
 
             // Location
             $table->unsignedInteger('province_id');

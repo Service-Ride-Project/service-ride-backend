@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\EmployeeBusinessEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -23,5 +24,12 @@ class EmployeeBusiness extends Model
     public function businesses(): BelongsTo
     {
         return $this->belongsTo(Businesses::class);
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'role' => EmployeeBusinessEnum::class,
+        ];
     }
 }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserStatusEnum;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -16,8 +17,9 @@ return new class extends Migration {
             $table->string('email')->unique();
             $table->string('profile')->nullable();
             $table->date('birthday')->nullable();
-            $table->enum('gender', ['male', 'female', 'not_specified'])->nullable();
-            $table->unsignedTinyInteger('status')->default(\App\Enums\UserStatusEnum::Pending->value);
+            $table->enum('gender', ['male', 'female'])->nullable();
+            $table->unsignedTinyInteger('status')->default(UserStatusEnum::Pending->value);
+            $table->boolean('is_business_account')->default(false);
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

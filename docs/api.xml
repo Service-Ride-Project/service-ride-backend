@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Endpoint registry — one endpoint element per API route: method, path, auth
+  guard, request contract (Form Request fields + rules), and every response
+  status with its meaning. Format and maintenance rules: AGENTS.md.
+  Never delete entries; flip the status attribute instead.
+-->
+<api project="ServiceRideBackend" updated="2026-12-26">
+
+    <endpoint id="business-register" method="POST" path="/api/business/register"
+              auth="public" handler="BusinessController@register" status="implemented">
+        <request class="App\Http\Requests\BusinessRegisterRequest">
+            <field name="name" type="string" rules="required|string|max:255"/>
+            <field name="email" type="string" rules="required|string|email|max:255|unique:users"/>
+            <field name="password" type="string" rules="required|string|min:8|confirmed"/>
+            <field name="password_confirmation" type="string" rules="required|string|min:8|same:password"/>
+            <field name="business" type="array" rules="required|array"/>
+            <field name="business.name" type="string" rules="required|string|max:255"/>
+            <field name="business.desc" type="string" rules="nullable|string"/>
+            <field name="business.logo" type="string" rules="nullable|string|max:255 (path or URL, no upload)"/>
+            <field name="business.province_id" type="int" rules="required|integer|min:1"/>
+            <field name="business.city_id" type="int" rules="required|integer|min:1"/>
+            <field name="business.full_address" type="string" rules="required|string"/>
+            <field name="business.latitude" type="float" rules="required|numeric|between:-90,90"/>
+            <field name="business.longitude" type="float" rules="required|numeric|between:-180,180"/>
+            <field name="business.postal_code" type="string" rules="required|string|max:10"/>
+        </request>
+        <response status="201" summary="owner account, business, and OWNER employee link created in one transaction">
+            {"message": "Business registered successfully.", "data": {"user_id": 1, "business_id": 1, "slug": "nama-bisnis-Ab12Cd34Ef"}}
+        </response>
+        <response status="422" summary="validation failed (see request rules); standard Laravel error bag"/>
+        <response status="500" summary="registration transaction failed and was rolled back; generic message only, exception logged server-side">
+            {"message": "Business registration failed. Please try again."}
+        </response>
+    </endpoint>
+
+</api>
