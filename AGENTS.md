@@ -36,7 +36,7 @@
 
 ## Status Enums
 
-- Columns holding a fixed set of values (statuses, types, kinds) must NOT be free strings in the database.
+- Columns holding a fixed set of values (statuses, types, kinds) must NOT be free strings in the database. The same applies to fixed result codes a service returns between layers: pass enums, not magic strings.
 - Define an int-backed PHP enum in `app/Enums/` (values starting at 1, ordered like the lifecycle) and cast it in the model; the migration stores `unsignedTinyInteger` with the mapping noted in a comment.
 - The enum carries a `wire(): string` helper returning the stable snake-case API token (e.g. `PendingPayment` → `"pending_payment"`); resources always serialize enums through `wire()` so the consumer contract in `docs/api.xml` stays string-based while the DB stores ints.
 - Follow the existing `UserStatusEnum` pattern; add `label()` (via `lang/`) only when the value is shown to end users.

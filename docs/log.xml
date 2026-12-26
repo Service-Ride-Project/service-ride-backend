@@ -599,4 +599,28 @@
         <verification>php artisan test: 31 passed / 201 assertions / 0 failed (assertions on wire tokens - data.status "pending", data.type "topup", meta.fee_type "percent" - still hold, proving storage changed without moving the API surface); php -l clean on all 25 changed/created PHP files; xmllint on docs XML. One behavioral note captured: wallet_transactions.status now defaults to Pending=1 instead of the old string default success; every writer path passes its status explicitly anyway.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T19:05:00+07:00" author="owner" task="finish enum adoption inside the wallet feature">
+        <summary>
+            Owner follow-up: with the status-enum rule in place, the wallet feature itself must speak
+            enums end to end, not only at column level. Two string seams remained: WalletService
+            direction ('topup'/'withdrawal') and its result codes ('ok', 'unavailable', ...). Now:
+            feeFor() takes WalletTransactionTypeEnum::Topup|Withdrawal (anything else throws -
+            documented), topup()/withdraw() return the new WalletActionResultEnum
+            (Ok=1, Unavailable=2, BelowMin=3, AboveMax=4, Insufficient=5) whose wire() tokens match the
+            existing wallet.* lang keys exactly, and WalletController compares enum cases instead of
+            raw strings. AGENTS.md Status Enums section widened so fixed inter-layer result codes also
+            must be enums, not magic strings. HTTP behaviour and messages unchanged, proven by the
+            untouched wallet tests still passing.
+        </summary>
+        <changes>
+            <change action="create" path="app/Enums/WalletActionResultEnum.php" reason="Int-backed result enum for money actions; wire() doubles as the wallet lang-key suffix."/>
+            <change action="edit" path="app/Services/WalletService.php" reason="feeFor typed on WalletTransactionTypeEnum with invalid-direction guard; all result strings replaced by WalletActionResultEnum cases; docblocks updated."/>
+            <change action="edit" path="app/Http/Controllers/WalletController.php" reason="Compares WalletActionResultEnum::Ok and localizes via wire(); import added."/>
+            <change action="edit" path="AGENTS.md" reason="Status Enums rule extended to fixed inter-layer result codes."/>
+            <change action="edit" path="docs/architecture.xml" reason="WalletService/WalletController lines refreshed; new enum registered."/>
+            <change action="edit" path="docs/memory.xml" reason="Wallet API decision updated: result enum + typed fee direction replace magic strings."/>
+        </changes>
+        <verification>php artisan test: 31 passed / 201 assertions / 0 failed - the wallet tests assert the exact lang strings (wallet.unavailable, wallet.below_min, wallet.insufficient...) and JSON wire tokens, so their unchanged pass proves the enum swap kept the contract byte-identical; php -l clean on the four changed/created PHP files; xmllint on docs XML.</verification>
+    </entry>
+
 </log>

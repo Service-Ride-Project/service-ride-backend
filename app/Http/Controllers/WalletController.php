@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\WalletActionResultEnum;
 use App\Http\Requests\WalletTopupRequest;
 use App\Http\Requests\WalletWithdrawRequest;
 use App\Http\Resources\WalletResource;
@@ -262,9 +263,9 @@ class WalletController extends Controller
             return $this->failedResponse();
         }
 
-        if ($result['status'] !== 'ok') {
+        if ($result['status'] !== WalletActionResultEnum::Ok) {
             return response()->json([
-                'message' => __('wallet.' . $result['status']),
+                'message' => __('wallet.' . $result['status']->wire()),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 
@@ -305,9 +306,9 @@ class WalletController extends Controller
             return $this->failedResponse();
         }
 
-        if ($result['status'] !== 'ok') {
+        if ($result['status'] !== WalletActionResultEnum::Ok) {
             return response()->json([
-                'message' => __('wallet.' . $result['status']),
+                'message' => __('wallet.' . $result['status']->wire()),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

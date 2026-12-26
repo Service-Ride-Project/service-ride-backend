@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\FeeTypeEnum;
+use App\Enums\WalletActionResultEnum;
 use App\Enums\WalletTransactionStatusEnum;
 use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Businesses;
@@ -18,9 +19,9 @@ use Illuminate\Support\Str;
  * Exclusive owner of the wallets and wallet_transactions tables.
  *
  * Ledger rows are written here and nowhere else. topup()/withdraw() return
- * machine status codes ('ok', 'unavailable', 'below_min', 'above_max',
- * 'insufficient') for the caller to translate - this service throws no
- * validation errors and carries no message strings.
+ * a WalletActionResultEnum (plus the created row on Ok); the controller
+ * translates it - this service throws no validation errors and carries no
+ * message strings.
  *
  * Money model per owner policy: every regular user has a personal wallet;
  * business accounts never do - their funds live in the business wallet,
@@ -85,15 +86,22 @@ class WalletService
      * Compute a channel fee for an amount in one direction.
      *
      * @param PaymentMethod $method The channel row.
-     * @param string $direction 'topup' or 'withdrawal'.
+     * @param WalletTransactionTypeEnum $direction Topup or Withdrawal only.
      * @param float $amount Base amount.
-     * @return float Fee rounded to 2 decimals (flat: fixed value;
-     *         percent: amount x value / 100).
+     * @return float Fee rounded to 2 decimals (Flat: fixed value;
+     *         Percent: amount x value / 100).
+     * @throws \InvalidArgumentException When a direction other than
+     *         Topup/Withdrawal is passed (fee rules exist only for those).
      */
-    public function feeFor(PaymentMethod $method, string $direction, float $amount): float
+    public function feeFor(PaymentMethod $method, WalletTransactionTypeEnum $direction, float $amount): float
     {
-        $type = $direction === 'topup' ? $method->topup_fee_type : $method->withdrawal_fee_type;
-        $value = (float) ($direction === 'topup' ? $method->topup_fee_value : $method->withdrawal_fee_value);
+        if (!in_array($direction, [WalletTransactionTypeEnum::Topup, WalletTransactionTypeEnum::Withdrawal], true)) {
+            throw new \InvalidArgumentException('Fee rules exist only for topup and withdrawal directions.');
+        }
+
+        $isTopup = $direction === WalletTransactionTypeEnum::Topup;
+        $type = $isTopup ? $method->topup_fee_type : $method->withdrawal_fee_type;
+        $value = (float) ($isTopup ? $method->topup_fee_value : $method->withdrawal_fee_value);
 
         return round($type === FeeTypeEnum::Percent ? $amount * $value / 100 : $value, 2);
     }
@@ -108,23 +116,23 @@ class WalletService
      * @param Wallet $wallet Target wallet.
      * @param PaymentMethod $method Channel to top up through.
      * @param float $amount Requested deposit amount.
-     * @return array{status: string, transaction?: WalletTransaction} 'ok' with
-     *         the created row, or 'unavailable' / 'below_min' / 'above_max'
-     *         when the method rejects the request.
+     * @return array{status: WalletActionResultEnum, transaction?: WalletTransaction} Ok with
+     *         the created row, or Unavailable / BelowMin / AboveMax when the
+     *         method rejects the request.
      */
     public function topup(Wallet $wallet, PaymentMethod $method, float $amount): array
     {
         if (!$method->is_active || !$method->supports_topup) {
-            return ['status' => 'unavailable'];
+            return ['status' => WalletActionResultEnum::Unavailable];
         }
         if ($method->min_topup !== null && $amount < (float) $method->min_topup) {
-            return ['status' => 'below_min'];
+            return ['status' => WalletActionResultEnum::BelowMin];
         }
         if ($method->max_topup !== null && $amount > (float) $method->max_topup) {
-            return ['status' => 'above_max'];
+            return ['status' => WalletActionResultEnum::AboveMax];
         }
 
-        $tx = $this->record($wallet, WalletTransactionTypeEnum::Topup, $amount, $this->feeFor($method, 'topup', $amount), $method, [
+        $tx = $this->record($wallet, WalletTransactionTypeEnum::Topup, $amount, $this->feeFor($method, WalletTransactionTypeEnum::Topup, $amount), $method, [
             'account_number' => null,
             'account_name' => null,
             'method_name' => $method->name,
@@ -132,7 +140,7 @@ class WalletService
             'fee_value' => $method->topup_fee_value,
         ], WalletTransactionStatusEnum::Pending);
 
-        return ['status' => 'ok', 'transaction' => $tx];
+        return ['status' => WalletActionResultEnum::Ok, 'transaction' => $tx];
     }
 
     /**
@@ -148,30 +156,30 @@ class WalletService
      * @param float $amount Net amount to pay out to the destination.
      * @param string $accountNumber Destination bank/e-money account number.
      * @param string $accountName Holder name at the destination.
-     * @return array{status: string, transaction?: WalletTransaction} 'ok' with
-     *         the created row, or 'unavailable' / 'below_min' / 'above_max' /
-     *         'insufficient'.
+     * @return array{status: WalletActionResultEnum, transaction?: WalletTransaction} Ok with
+     *         the created row, or Unavailable / BelowMin / AboveMax /
+     *         Insufficient.
      */
     public function withdraw(Wallet $wallet, PaymentMethod $method, float $amount, string $accountNumber, string $accountName): array
     {
         if (!$method->is_active || !$method->supports_withdrawal) {
-            return ['status' => 'unavailable'];
+            return ['status' => WalletActionResultEnum::Unavailable];
         }
         if ($method->min_withdrawal !== null && $amount < (float) $method->min_withdrawal) {
-            return ['status' => 'below_min'];
+            return ['status' => WalletActionResultEnum::BelowMin];
         }
         if ($method->max_withdrawal !== null && $amount > (float) $method->max_withdrawal) {
-            return ['status' => 'above_max'];
+            return ['status' => WalletActionResultEnum::AboveMax];
         }
 
-        $fee = $this->feeFor($method, 'withdrawal', $amount);
+        $fee = $this->feeFor($method, WalletTransactionTypeEnum::Withdrawal, $amount);
         $total = round($amount + $fee, 2);
 
         return DB::transaction(function () use ($wallet, $method, $amount, $fee, $total, $accountNumber, $accountName): array {
             $locked = Wallet::query()->whereKey($wallet->id)->lockForUpdate()->firstOrFail();
 
             if ((float) $locked->balance < $total) {
-                return ['status' => 'insufficient'];
+                return ['status' => WalletActionResultEnum::Insufficient];
             }
 
             $locked->decrement('balance', $total);
@@ -185,7 +193,7 @@ class WalletService
                 'fee_value' => $method->withdrawal_fee_value,
             ], WalletTransactionStatusEnum::Pending);
 
-            return ['status' => 'ok', 'transaction' => $tx];
+            return ['status' => WalletActionResultEnum::Ok, 'transaction' => $tx];
         });
     }
 
