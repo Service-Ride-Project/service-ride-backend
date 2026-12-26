@@ -13,7 +13,8 @@ return new class extends Migration
             $table->foreignId('business_id')->nullable()->constrained('businesses'); // null = platform-wide
             $table->string('name');
             $table->string('code')->nullable()->unique();
-            $table->string('type'); // percent | fixed
+            // App\Enums\DiscountTypeEnum: 1 percent | 2 fixed.
+            $table->unsignedTinyInteger('type');
             $table->decimal('value', 15, 2)->unsigned();
             $table->decimal('min_purchase', 15, 2)->unsigned()->default(0);
             $table->unsignedInteger('max_uses')->nullable(); // quota; null = unlimited

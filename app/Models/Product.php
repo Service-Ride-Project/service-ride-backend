@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\ProductConditionEnum;
+use App\Enums\ProductStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -65,6 +67,8 @@ class Product extends Model
             'price' => 'decimal:2',
             'compare_at_price' => 'decimal:2',
             'has_variant' => 'boolean',
+            'status' => ProductStatusEnum::class,
+            'condition' => ProductConditionEnum::class,
             'deleted_at' => 'datetime',
         ];
     }

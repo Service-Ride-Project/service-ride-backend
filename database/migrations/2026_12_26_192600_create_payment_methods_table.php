@@ -14,9 +14,10 @@ return new class extends Migration
             $table->string('logo')->nullable();
             $table->boolean('supports_topup')->default(true);
             $table->boolean('supports_withdrawal')->default(false);
-            $table->string('topup_fee_type')->default('flat'); // flat | percent
+            // App\Enums\FeeTypeEnum (int-backed): 1 flat | 2 percent.
+            $table->unsignedTinyInteger('topup_fee_type')->default(1);
             $table->decimal('topup_fee_value', 15, 2)->unsigned()->default(0);
-            $table->string('withdrawal_fee_type')->default('flat'); // flat | percent
+            $table->unsignedTinyInteger('withdrawal_fee_type')->default(1);
             $table->decimal('withdrawal_fee_value', 15, 2)->unsigned()->default(0);
             $table->decimal('min_topup', 15, 2)->unsigned()->nullable();
             $table->decimal('max_topup', 15, 2)->unsigned()->nullable();

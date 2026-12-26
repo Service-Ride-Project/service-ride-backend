@@ -2,6 +2,9 @@
 
 namespace App\Services;
 
+use App\Enums\FeeTypeEnum;
+use App\Enums\WalletTransactionStatusEnum;
+use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Businesses;
 use App\Models\PaymentMethod;
 use App\Models\User;
@@ -92,7 +95,7 @@ class WalletService
         $type = $direction === 'topup' ? $method->topup_fee_type : $method->withdrawal_fee_type;
         $value = (float) ($direction === 'topup' ? $method->topup_fee_value : $method->withdrawal_fee_value);
 
-        return round($type === 'percent' ? $amount * $value / 100 : $value, 2);
+        return round($type === FeeTypeEnum::Percent ? $amount * $value / 100 : $value, 2);
     }
 
     /**
@@ -121,13 +124,13 @@ class WalletService
             return ['status' => 'above_max'];
         }
 
-        $tx = $this->record($wallet, 'topup', $amount, $this->feeFor($method, 'topup', $amount), $method, [
+        $tx = $this->record($wallet, WalletTransactionTypeEnum::Topup, $amount, $this->feeFor($method, 'topup', $amount), $method, [
             'account_number' => null,
             'account_name' => null,
             'method_name' => $method->name,
-            'fee_type' => $method->topup_fee_type,
+            'fee_type' => $method->topup_fee_type->wire(),
             'fee_value' => $method->topup_fee_value,
-        ], 'pending');
+        ], WalletTransactionStatusEnum::Pending);
 
         return ['status' => 'ok', 'transaction' => $tx];
     }
@@ -174,13 +177,13 @@ class WalletService
             $locked->decrement('balance', $total);
             $locked->refresh();
 
-            $tx = $this->record($locked, 'withdrawal', $amount, $fee, $method, [
+            $tx = $this->record($locked, WalletTransactionTypeEnum::Withdrawal, $amount, $fee, $method, [
                 'account_number' => $accountNumber,
                 'account_name' => $accountName,
                 'method_name' => $method->name,
-                'fee_type' => $method->withdrawal_fee_type,
+                'fee_type' => $method->withdrawal_fee_type->wire(),
                 'fee_value' => $method->withdrawal_fee_value,
-            ], 'pending');
+            ], WalletTransactionStatusEnum::Pending);
 
             return ['status' => 'ok', 'transaction' => $tx];
         });
@@ -190,22 +193,22 @@ class WalletService
      * Insert one ledger row capturing the wallet balance at write time.
      *
      * @param Wallet $wallet Wallet the row belongs to.
-     * @param string $type Ledger type (topup | withdrawal | purchase | refund | settlement).
+     * @param WalletTransactionTypeEnum $type Ledger type.
      * @param float $amount Positive magnitude.
      * @param float $fee Channel fee captured at request time.
      * @param PaymentMethod $method Channel used.
      * @param array<string, mixed> $meta Destination and fee snapshot.
-     * @param string $status Row status (pending here; success on confirmation).
+     * @param WalletTransactionStatusEnum $status Row status (pending here; success on confirmation).
      * @return WalletTransaction The persisted row.
      */
     private function record(
         Wallet $wallet,
-        string $type,
+        WalletTransactionTypeEnum $type,
         float $amount,
         float $fee,
         PaymentMethod $method,
         array $meta,
-        string $status,
+        WalletTransactionStatusEnum $status,
     ): WalletTransaction {
         return WalletTransaction::create([
             'uuid' => (string) Str::uuid7(),

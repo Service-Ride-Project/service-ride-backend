@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\FeeTypeEnum;
 use App\Enums\VerificationCodeForEnum;
+use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\PaymentMethod;
@@ -46,9 +48,9 @@ class WalletFlowTest extends TestCase
             'name' => 'VA Bank Test',
             'supports_topup' => true,
             'supports_withdrawal' => true,
-            'topup_fee_type' => 'percent',
+            'topup_fee_type' => FeeTypeEnum::Percent,
             'topup_fee_value' => '1.00',
-            'withdrawal_fee_type' => 'flat',
+            'withdrawal_fee_type' => FeeTypeEnum::Flat,
             'withdrawal_fee_value' => '2500.00',
         ], $overrides));
     }
@@ -192,7 +194,7 @@ class WalletFlowTest extends TestCase
         ])->assertStatus(422)->assertJsonPath('message', __('wallet.insufficient'));
 
         $this->assertSame('97500.00', $wallet->fresh()->balance);
-        $this->assertSame(1, WalletTransaction::query()->where('type', 'withdrawal')->count());
+        $this->assertSame(1, WalletTransaction::query()->where('type', WalletTransactionTypeEnum::Withdrawal)->count());
     }
 
     public function test_personal_wallet_endpoints_reject_business_accounts(): void
@@ -262,7 +264,7 @@ class WalletFlowTest extends TestCase
             WalletTransaction::create([
                 'uuid' => (string) \Illuminate\Support\Str::uuid7(),
                 'wallet_id' => $wallet->id,
-                'type' => 'topup',
+                'type' => WalletTransactionTypeEnum::Topup,
                 'amount' => '10000.00',
                 'balance_after' => '0.00',
             ]);

@@ -2,6 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\CourierHistoryStatusEnum;
+use App\Enums\DiscountTypeEnum;
+use App\Enums\FeeTypeEnum;
+use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Cart;
 use App\Models\Category;
 use App\Models\Courier;
@@ -137,7 +141,7 @@ class MarketplaceSchemaTest extends TestCase
             'order_shop_id' => $slice->id,
             'staff_name' => 'Budi',
             'staff_phone' => '0812333',
-            'status' => 'picked_up',
+            'status' => CourierHistoryStatusEnum::PickedUp,
             'latitude' => -6.92,
             'longitude' => 107.61,
         ]);
@@ -147,13 +151,13 @@ class MarketplaceSchemaTest extends TestCase
             'name' => 'Bank BCA',
             'supports_topup' => true,
             'supports_withdrawal' => true,
-            'withdrawal_fee_type' => 'flat',
+            'withdrawal_fee_type' => FeeTypeEnum::Flat,
             'withdrawal_fee_value' => '2500.00',
         ]);
         WalletTransaction::create([
             'uuid' => (string) Str::uuid7(),
             'wallet_id' => $userWallet->id,
-            'type' => 'purchase',
+            'type' => WalletTransactionTypeEnum::Purchase,
             'amount' => '50000.00',
             'balance_after' => '100000.00',
             'reference_type' => $order->getMorphClass(),
@@ -163,7 +167,7 @@ class MarketplaceSchemaTest extends TestCase
         Discount::create([
             'name' => 'New User 10',
             'code' => 'NEW10',
-            'type' => 'percent',
+            'type' => DiscountTypeEnum::Percent,
             'value' => '10.00',
             'min_purchase' => '100000.00',
             'max_uses' => 100,
@@ -186,7 +190,7 @@ class MarketplaceSchemaTest extends TestCase
         $this->assertCount(1, $order->items); // hasManyThrough via order_shops
         $this->assertSame('Rovino', $order->address_snapshot['recipient']);
         $this->assertSame('18500.00', $slice->fresh()->shipping_cost);
-        $this->assertSame('picked_up', $slice->courierHistories->first()->status);
+        $this->assertSame('picked_up', $slice->courierHistories->first()->status->wire());
 
         $ledger = $userWallet->transactions()->first();
         $this->assertInstanceOf(Order::class, $ledger->reference);

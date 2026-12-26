@@ -15,8 +15,9 @@ return new class extends Migration
             // reassignments never alter past movements.
             $table->string('staff_name');
             $table->string('staff_phone')->nullable();
-            // pending | picked_up | in_transit | delivered | exception
-            $table->string('status');
+            // App\Enums\CourierHistoryStatusEnum (int-backed):
+            // 1 pending | 2 picked_up | 3 in_transit | 4 delivered | 5 exception.
+            $table->unsignedTinyInteger('status');
             $table->text('note')->nullable();
             $table->float('latitude');
             $table->float('longitude');

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrderStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -41,6 +42,7 @@ class Order extends Model
         return [
             'address_snapshot' => 'array',
             'applied_discounts' => 'array',
+            'status' => OrderStatusEnum::class,
             'subtotal' => 'decimal:2',
             'shipping_total' => 'decimal:2',
             'discount_total' => 'decimal:2',

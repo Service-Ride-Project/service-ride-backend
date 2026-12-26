@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CourierHistoryStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,6 +25,7 @@ class CourierHistory extends Model
     protected function casts(): array
     {
         return [
+            'status' => CourierHistoryStatusEnum::class,
             'latitude' => 'float',
             'longitude' => 'float',
         ];

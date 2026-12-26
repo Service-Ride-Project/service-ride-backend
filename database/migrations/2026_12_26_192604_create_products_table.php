@@ -27,8 +27,10 @@ return new class extends Migration
             // Authoritative only when has_variant is false; variant-backed
             // products sell per ProductVariant::stock.
             $table->unsignedInteger('weight')->nullable(); // grams, courier billing input
-            $table->string('condition')->default('new'); // new | used
-            $table->string('status')->default('draft'); // draft | active | archived
+            // App\Enums\ProductConditionEnum: 1 new | 2 used.
+            $table->unsignedTinyInteger('condition')->default(1);
+            // App\Enums\ProductStatusEnum: 1 draft | 2 active | 3 archived.
+            $table->unsignedTinyInteger('status')->default(1);
             $table->timestamps();
             $table->softDeletes();
 

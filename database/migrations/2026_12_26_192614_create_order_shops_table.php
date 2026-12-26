@@ -22,7 +22,8 @@ return new class extends Migration
             $table->decimal('shipping_distance', 8, 2)->unsigned()->default(0); // km
             $table->decimal('shipping_cost', 15, 2)->unsigned()->default(0);
             $table->jsonb('shipping_breakdown')->nullable(); // kg_part, km_part, free flags
-            $table->string('status')->default('pending'); // pending | packed | shipped | delivered
+            // App\Enums\OrderShopStatusEnum: 1 pending | 2 packed | 3 shipped | 4 delivered.
+            $table->unsignedTinyInteger('status')->default(1);
             $table->timestamps();
 
             $table->index(['order_id', 'business_id']);

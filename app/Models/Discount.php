@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DiscountTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,6 +29,7 @@ class Discount extends Model
     protected function casts(): array
     {
         return [
+            'type' => DiscountTypeEnum::class,
             'value' => 'decimal:2',
             'min_purchase' => 'decimal:2',
             'valid_from' => 'datetime',

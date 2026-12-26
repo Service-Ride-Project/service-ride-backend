@@ -22,8 +22,9 @@ return new class extends Migration
             $table->decimal('grand_total', 15, 2)->unsigned()->default(0);
             // Frozen list: [{discount_id, name, type, value, amount, scope_order_shop_id|null}]
             $table->jsonb('applied_discounts')->nullable();
-            // pending_payment | paid | processing | completed | cancelled | refunded
-            $table->string('status')->default('pending_payment');
+            // App\Enums\OrderStatusEnum (int-backed):
+            // 1 pending_payment | 2 paid | 3 processing | 4 completed | 5 cancelled | 6 refunded.
+            $table->unsignedTinyInteger('status')->default(1);
             $table->timestamp('paid_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();
             $table->timestamps();

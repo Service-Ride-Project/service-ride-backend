@@ -12,14 +12,16 @@ return new class extends Migration
             $table->id();
             $table->uuid()->unique();
             $table->foreignId('wallet_id')->constrained('wallets');
-            // topup | withdrawal | purchase | refund | settlement
-            $table->string('type');
+            // App\Enums\WalletTransactionTypeEnum (int-backed):
+            // 1 topup | 2 withdrawal | 3 purchase | 4 refund | 5 settlement.
+            $table->unsignedTinyInteger('type');
             // Positive magnitude; direction follows the type:
             // purchase/withdrawal debit, topup/refund/settlement credit.
             $table->decimal('amount', 15, 2)->unsigned();
             $table->decimal('fee', 15, 2)->unsigned()->default(0);
             $table->decimal('balance_after', 15, 2)->unsigned();
-            $table->string('status')->default('success'); // pending | success | failed
+            // App\Enums\WalletTransactionStatusEnum: 1 pending | 2 success | 3 failed.
+            $table->unsignedTinyInteger('status')->default(1);
             // Optional origin document, e.g. an Order for purchase/settlement/refund.
             $table->nullableMorphs('reference');
             $table->foreignId('payment_method_id')->nullable()->constrained('payment_methods');

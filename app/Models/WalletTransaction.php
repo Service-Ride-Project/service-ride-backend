@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\WalletTransactionStatusEnum;
+use App\Enums\WalletTransactionTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -40,6 +42,8 @@ class WalletTransaction extends Model
     protected function casts(): array
     {
         return [
+            'type' => WalletTransactionTypeEnum::class,
+            'status' => WalletTransactionStatusEnum::class,
             'amount' => 'decimal:2',
             'fee' => 'decimal:2',
             'balance_after' => 'decimal:2',

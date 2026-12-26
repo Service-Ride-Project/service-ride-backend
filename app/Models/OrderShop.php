@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\OrderShopStatusEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -48,6 +49,7 @@ class OrderShop extends Model
             'business_location' => 'array',
             'courier_snapshot' => 'array',
             'shipping_breakdown' => 'array',
+            'status' => OrderShopStatusEnum::class,
             'shipping_cost' => 'decimal:2',
             'shipping_distance' => 'decimal:2',
         ];
