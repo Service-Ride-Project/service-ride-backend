@@ -1,5 +1,5 @@
 @php
-    $purpose = $verificationCode->for; // verify_email | forgot_password
+    $purpose = $verificationCode->for; // verify_email | forgot_password | change_email
     $expiresTs = $verificationCode->expires_at instanceof \DateTimeInterface
         ? $verificationCode->expires_at->getTimestamp()
         : (int) $verificationCode->expires_at;
@@ -50,13 +50,12 @@
                         {{-- Description --}}
                         <p style="margin:0 0 32px 0; font-size:13px; line-height:1.6; color:#5f6368;">{{ __('email.' . $purpose . '.intro') }}</p>
 
-                        {{-- Code box --}}
+                        {{-- Action button (magic link) --}}
                         <table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">
                             <tr>
-                                <td align="center" bgcolor="#f1f2f4"
-                                    style="background-color:#f1f2f4; border-radius:8px; padding:28px 24px;">
-                                    <span
-                                        style="font-family:'Helvetica Neue', Helvetica, Arial, sans-serif; font-size:28px; font-weight:700; letter-spacing:6px; color:#1f2329;">{{ $verificationCode->code }}</span>
+                                <td align="center">
+                                    <a href="{{ $verificationUrl }}"
+                                       style="display:inline-block; background-color:#1a73e8; color:#ffffff; font-family:'Helvetica Neue', Helvetica, Arial, sans-serif; font-size:15px; font-weight:600; text-decoration:none; border-radius:6px; padding:14px 32px;">{{ __('email.' . $purpose . '.action') }}</a>
                                 </td>
                             </tr>
                         </table>

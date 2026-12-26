@@ -11,9 +11,8 @@ return new class extends Migration {
             $table->id();
             $table->uuid()->unique();
             $table->foreignId('user_id')->constrained('users');
-            $table->string('code', 8);
             $table->boolean('used')->default(false);
-            $table->enum('for', ['verify_email', 'forgot_password']);
+            $table->enum('for', ['verify_email', 'forgot_password', 'change_email']);
             $table->timestamp('expires_at');
             $table->timestamps();
         });
