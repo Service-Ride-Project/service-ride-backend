@@ -107,7 +107,7 @@
 
     <endpoint id="auth-register" method="POST" path="/api/register"
               auth="public" status="implemented">
-        <summary>Create an individual (non-business) account. A verification email with a magic link is sent immediately; the account can only log in after that link is used. Rate limited: 5 requests per minute per IP.</summary>
+        <summary>Create an individual (non-business) account. A verification email with a magic link is sent immediately; the account may log in right away but is treated as not_verified_email until the link is used. Rate limited: 5 requests per minute.</summary>
         <request content-type="application/json">
             <field name="name"                  type="string" required="true" constraints="max 255" example="Rovino"/>
             <field name="email"                 type="string" required="true" format="email" constraints="max 255; must not be registered yet" example="rovino@example.test"/>
@@ -127,19 +127,19 @@
 
     <endpoint id="auth-login" method="POST" path="/api/login"
               auth="public" status="implemented">
-        <summary>Log in an individual account and receive a Passport bearer token (RS256 JWT, valid 15 days; send it as Authorization: Bearer on protected calls). Business accounts are rejected here and must use POST /api/business/{slug}/login. Rate limited: 5 requests per minute per IP.</summary>
+        <summary>Log in an individual account and receive a Passport bearer token (RS256 JWT, valid 15 days; send it as Authorization: Bearer on protected calls). Accounts whose email is not verified yet CAN log in: data.not_verified_email = true means the client must route them to the resend-verification screen and lock the rest of the app. Business accounts are rejected here and must use POST /api/business/{slug}/login. Rate limited: 5 requests per minute.</summary>
         <request content-type="application/json">
             <field name="email"    type="string" required="true" format="email" example="rovino@example.test"/>
             <field name="password" type="string" required="true" constraints="plain-text login password (no min rule on purpose)" example="password123"/>
         </request>
-        <response status="200" summary="token issued">
-            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}}}
+        <response status="200" summary="token issued; check data.not_verified_email to pick the landing page">
+            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "not_verified_email": false, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}}}
         </response>
         <response status="401" summary="unknown email or wrong password (same generic message for both)">
             {"message": "These credentials do not match our records."}
         </response>
-        <response status="403" summary="account blocked, or email not verified yet (use the emailed link first)">
-            {"message": "Your email address is not verified yet. Check your inbox for the verification link."}
+        <response status="403" summary="account blocked">
+            {"message": "This account has been blocked."}
         </response>
         <response status="422" summary="validation failed, or this is a business account and the business login endpoint must be used instead">
             {"message": "This is a business account. Sign in through the business login page instead."}
@@ -157,13 +157,13 @@
             <field name="email"    type="string" required="true" format="email" example="rovino@example.test"/>
             <field name="password" type="string" required="true" example="password123"/>
         </request>
-        <response status="200" summary="token issued with the business context (data.business.role: OWNER | OPERATIONS | MECHANIC | DRIVER | WAREHOUSE)">
-            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}, "business": {"business_id": 1, "name": "Bengkit Berkah", "slug": "bengkit-berkah-Ab12Cd34Ef", "role": "OWNER"}}}
+        <response status="200" summary="token issued with the business context (data.business.role: OWNER | OPERATIONS | MECHANIC | DRIVER | WAREHOUSE); data.not_verified_email works exactly as on /api/login">
+            {"message": "Logged in successfully.", "data": {"access_token": "eyJ0eXAiOiJKV1QiLCJhbGciOi...", "token_type": "Bearer", "expires_in": 1296000, "not_verified_email": false, "user": {"id": 1, "name": "Rovino", "email": "rovino@example.test"}, "business": {"business_id": 1, "name": "Bengkit Berkah", "slug": "bengkit-berkah-Ab12Cd34Ef", "role": "OWNER"}}}
         </response>
         <response status="401" summary="unknown email or wrong password">
             {"message": "These credentials do not match our records."}
         </response>
-        <response status="403" summary="blocked / email unverified / account is not a member of that business">
+        <response status="403" summary="blocked account, or account is not a member of that business">
             {"message": "This account is not a member of that business."}
         </response>
         <response status="404" summary="no business with that slug">
@@ -190,6 +190,42 @@
             {"message": "The given data was invalid.", "errors": {"email": ["The email field is required."]}}
         </response>
         <response status="429" summary="rate limit exceeded (5/min/IP)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="auth-logout" method="POST" path="/api/logout"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>End the current session by revoking the bearer token used to make this call. Works for any signed-in account, verified email or not; tokens on other devices stay valid. Rate limited: 5 requests per minute.</summary>
+        <request content-type="application/json"/>
+        <response status="200" summary="the presented token is revoked; further calls with it return 401">
+            {"message": "Logged out successfully."}
+        </response>
+        <response status="401" summary="missing, invalid or already-revoked token">
+            {"message": "Unauthenticated."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min)">
+            {"message": "Too Many Attempts."}
+        </response>
+    </endpoint>
+
+    <endpoint id="email-verification-resend" method="POST" path="/api/verify/email/resend"
+              auth="bearer (Authorization: Bearer &lt;access_token&gt;)" status="implemented">
+        <summary>Send a brand-new verify_email magic link to the signed-in account's address (24-hour validity). Intended for the not_verified_email screen when the previous link was lost or expired. Every older pending verify_email link is invalidated first, so only the newest email works. Rate limited: 5 requests per minute.</summary>
+        <request content-type="application/json"/>
+        <response status="200" summary="a fresh verification link was emailed">
+            {"message": "A new verification link has been sent to your email."}
+        </response>
+        <response status="401" summary="missing, invalid or expired token">
+            {"message": "Unauthenticated."}
+        </response>
+        <response status="422" summary="the email address is already verified">
+            {"message": "Your email address is already verified."}
+        </response>
+        <response status="500" summary="server error; no new link was sent, safe to retry">
+            {"message": "Verification failed. Please try again."}
+        </response>
+        <response status="429" summary="rate limit exceeded (5/min)">
             {"message": "Too Many Attempts."}
         </response>
     </endpoint>

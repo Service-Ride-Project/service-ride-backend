@@ -337,4 +337,32 @@
         <verification>php artisan test: 16 passed / 100 assertions / 0 failed on sqlite in-memory (register+verify wiring, login branches, business membership matrix, anti-enumeration, 6th request = 429); php -l clean on all changed PHP files; route:list shows the four new routes. Not covered: real-environment login needs the personal access client created first (passport:client --personal) — flagged in pending; pgsql behavior untested. Commits split feat/test/docs per convention.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T12:10:00+07:00" author="assistant" task="unverified login policy, logout and resend-verification endpoints">
+        <summary>
+            Owner revision (point 4 of that request — cookie credentials — explicitly cancelled): both
+            login endpoints now succeed for unverified accounts and answer data.not_verified_email so
+            the frontend can route to the resend screen instead of the dashboard; only Blocked still
+            403s. Added POST /api/logout (revokes just the bearer token used for the call; works while
+            unverified) and POST /api/verify/email/resend (auth:api; invalidates every pending
+            verify_email link then queues a fresh 24h one; 422 when already verified), both under
+            auth:api + throttle 5/min. Debug findings baked into the code: v13 currentAccessToken()
+            returns Passport\AccessToken (instanceof Token never matched — fixed), and in-process tests
+            must forgetGuards() to re-validate a freshly revoked JWT.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Http/Controllers/AuthController.php" reason="loginUser: unverified branch removed, not_verified_email added to payload and docblocks; new logout + resendVerificationEmail methods; registerUser docblock reflects login-anytime policy."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="login: same unverified-to-flag change and not_verified_email in the business response."/>
+            <change action="edit" path="app/Services/UserService.php" reason="loginGate docblock now describes advisory states (only blocked refuses)."/>
+            <change action="edit" path="app/Services/VerificationCodeService.php" reason="New invalidatePending(user, purpose) used by resend."/>
+            <change action="edit" path="routes/api.php" reason="auth:api group (throttle:5,1) with /logout and /verify/email/resend; GET /user moved into the group."/>
+            <change action="edit" path="lang/en/auth.php" reason="Removed unused login.email_unverified; added logout.success, verification.resent, verification.already_verified; shortened email_verified."/>
+            <change action="edit" path="lang/id/auth.php" reason="Indonesian equivalents for the same changes."/>
+            <change action="edit" path="tests/Feature/AuthFlowTest.php" reason="Unverified rejection test replaced by unverified-login-allowed (both endpoints); new logout revocation/isolation test with forgetGuards; new resend tests (invalidation + job push, auth required, already-verified 422)."/>
+            <change action="edit" path="docs/api.xml" reason="auth-login and business-login contracts updated (not_verified_email, blocked-only 403); register summary reworded; two new endpoint entries logout and email-verification-resend."/>
+            <change action="edit" path="docs/architecture.xml" reason="AuthController, VerificationCodeService, routes and AuthFlowTest lines refreshed."/>
+            <change action="edit" path="docs/memory.xml" reason="Login-policy decision incl. v13 AccessToken/forgetGuards findings."/>
+        </changes>
+        <verification>php artisan test: 20 passed / 122 assertions / 0 failed (unverified login flag on both endpoints, logout 401-after-revoke + other-token-still-valid, resend invalidates old pending link and queues new, already-verified 422, unauthenticated 401); php -l clean on all changed files; xmllint on all four docs XML files. Same real-env caveat as before: personal access client must exist once (passport:client --personal).</verification>
+    </entry>
+
 </log>
