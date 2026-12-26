@@ -9,8 +9,10 @@ use App\Jobs\SendVerificationCodeJob;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\User;
+use App\Models\VerificationCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
 
@@ -102,7 +104,28 @@ class AuthFlowTest extends TestCase
             'password' => 'password',
         ])->assertStatus(200)
             ->assertJsonPath('data.token_type', 'Bearer')
-            ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'user' => ['id', 'name', 'email']]]);
+            ->assertJsonPath('data.not_verified_email', false)
+            ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'not_verified_email', 'user' => ['id', 'name', 'email']]]);
+    }
+
+    public function test_unverified_users_can_log_in_with_flag_on_both_endpoints(): void
+    {
+        $plain = User::factory()->unverified()->create();
+        $this->postJson('/api/login', ['email' => $plain->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.not_verified_email', true);
+
+        $business = $this->business();
+        $user = User::factory()->unverified()->create(['is_business_account' => true]);
+        EmployeeBusiness::create([
+            'user_id' => $user->id,
+            'businesses_id' => $business->id,
+            'role' => EmployeeBusinessEnum::OWNER,
+        ]);
+        $this->postJson("/api/business/{$business->slug}/login", ['email' => $user->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.not_verified_email', true)
+            ->assertJsonPath('data.business.role', 'OWNER');
     }
 
     public function test_user_login_rejections(): void
@@ -114,11 +137,6 @@ class AuthFlowTest extends TestCase
         $this->postJson('/api/login', ['email' => 'ghost@example.test', 'password' => 'wrong-password'])
             ->assertStatus(401)
             ->assertJsonPath('message', __('auth.failed'));
-
-        $unverified = User::factory()->unverified()->create();
-        $this->postJson('/api/login', ['email' => $unverified->email, 'password' => 'password'])
-            ->assertStatus(403)
-            ->assertJsonPath('message', __('auth.login.email_unverified'));
 
         $blocked = User::factory()->create(['status' => UserStatusEnum::Blocked->value]);
         $this->postJson('/api/login', ['email' => $blocked->email, 'password' => 'password'])
@@ -192,5 +210,66 @@ class AuthFlowTest extends TestCase
         $this->postJson('/api/login', [])
             ->assertStatus(429)
             ->assertJsonPath('message', 'Too Many Attempts.');
+    }
+
+    public function test_logout_revokes_only_the_current_token_and_works_while_unverified(): void
+    {
+        $user = User::factory()->unverified()->create();
+        $token = $user->createToken('api')->accessToken;
+        $auth = ['Authorization' => 'Bearer ' . $token];
+
+        $this->withHeaders($auth)->postJson('/api/logout')
+            ->assertStatus(200)
+            ->assertJsonPath('message', __('auth.logout.success'));
+
+        // In-process tests reuse guard instances; production gets a fresh
+        // guard per request. Reset so the next call re-validates the JWT.
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders($auth)->postJson('/api/logout')->assertStatus(401);
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders($auth)->getJson('/api/user')->assertStatus(401);
+
+        // A second, unrelated token stays valid.
+        $other = $user->createToken('business-x')->accessToken;
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer ' . $other])
+            ->getJson('/api/user')
+            ->assertStatus(200)
+            ->assertJsonPath('id', $user->id);
+    }
+
+    public function test_resend_verification_email_reissues_and_invalidates_pending_links(): void
+    {
+        Queue::fake();
+        $user = User::factory()->unverified()->create();
+        $token = $user->createToken('api')->accessToken;
+        $auth = ['Authorization' => 'Bearer ' . $token];
+
+        $old = new VerificationCode();
+        $old->user()->associate($user);
+        $old->uuid = (string) Str::uuid7();
+        $old->for = VerificationCodeForEnum::VERIFY_MAIL->value;
+        $old->expires_at = now()->addDay();
+        $old->save();
+
+        $this->withHeaders($auth)->postJson('/api/verify/email/resend')
+            ->assertStatus(200)
+            ->assertJsonPath('message', __('auth.verification.resent'));
+
+        $this->assertTrue((bool) $old->refresh()->used);
+        Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) use ($user) {
+            return $job->for === VerificationCodeForEnum::VERIFY_MAIL && $job->user->is($user);
+        });
+    }
+
+    public function test_resend_verification_email_requires_auth_and_verified_guard(): void
+    {
+        $this->postJson('/api/verify/email/resend')->assertStatus(401);
+
+        $verified = User::factory()->create();
+        $this->withToken($verified->createToken('api')->accessToken)
+            ->postJson('/api/verify/email/resend')
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('auth.verification.already_verified'));
     }
 }
