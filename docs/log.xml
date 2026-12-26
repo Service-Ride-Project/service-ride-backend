@@ -247,4 +247,40 @@
         <verification>Pre-checks (read-only): git user.name configured under the owner account, user.email present (value not read), no active hooks, HEAD d63cf45 equals origin/main so all commits stay local. Post-commit: git status clean, git log shows the six messages in order; xmllint on all XML docs.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T03:10:00+07:00" author="assistant" task="magic-link verification consumer API">
+        <summary>
+            Built the four public verification endpoints the frontend token pages will call:
+            POST /api/verify/email (consumes verify_email tokens, marks email verified, promotes
+            Pending to Verified, and branches the response into individual / business_owner /
+            business_employee using is_business_account + EmployeeBusinessEnum role; the owner branch
+            dispatches SendBusinessWelcomeJob, employees receive information only), POST /api/verify/check
+            (pre-check any token before showing the follow-up form), POST /api/forgot-password/reset
+            (re-check + atomic consume + password update), POST /api/change-email/confirm (adopts the
+            address stored in verification_code.payload). Flow analysis findings wired in the same task:
+            business registration now sets is_business_account=true and queues the verify_email link;
+            the employee_business pivot insert fixed from the nonexistent business_id key to
+            businesses_id (was a fatal unknown-column bug, only caught by the new tests); VerificationCodeService
+            re-created to own token queries (find + race-safe consume).
+        </summary>
+        <changes>
+            <change action="create" path="app/Services/VerificationCodeService.php" reason="Exclusive owner of verification_code queries: find(uuid, purpose) with user eager-loaded; consume(code) via conditional UPDATE so double-clicks cannot double-consume."/>
+            <change action="create" path="app/Http/Controllers/VerificationController.php" reason="Four endpoints + invalidResponse/usedResponse helpers; each write path is a DB transaction (consume + user update) with Throwable caught to a logged 500; token in POST body only, never GET; expires_at handled defensively for the Laravel 13 int-typed timestamp cast."/>
+            <change action="create" path="app/Http/Requests/VerificationTokenRequest.php" reason="token required|string|size:36 shared by three token-only endpoints; authorize true (token is the credential)."/>
+            <change action="create" path="app/Http/Requests/ForgotPasswordResetRequest.php" reason="token + password min:8|confirmed + password_confirmation same:password, mirroring AuthRegisterUserRequest."/>
+            <change action="create" path="tests/Feature/VerificationFlowTest.php" reason="Seven E2E tests on sqlite in-memory covering happy paths, expired/reused rejection, owner welcome dispatch, employee no-dispatch, reset flow with hash check, payload adoption, and registration dispatch + is_business_account flag."/>
+            <change action="create" path="lang/id/auth.php" reason="Indonesian auth defaults + auth.verification group (endpoint messages live only in lang per AGENTS.md)."/>
+            <change action="edit" path="routes/api.php" reason="Registered the four public verification routes."/>
+            <change action="edit" path="app/Services/BusinessService.php" reason="User::create sets is_business_account=true; pivot created under businesses_id; new employeeLink(user) query method; docblocks updated."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="After the 201 path, dispatches SendVerificationCodeJob(VERIFY_MAIL) for the owner; docblock records the queued email."/>
+            <change action="edit" path="app/Services/UserService.php" reason="Added markEmailVerified, updatePassword, changeEmail (plain model returns, Blocked never promoted)."/>
+            <change action="edit" path="app/Jobs/SendVerificationCodeJob.php" reason="New optional payload constructor property persisted on the record (holds the new address for CHANGE_EMAIL)."/>
+            <change action="edit" path="database/migrations/2026_12_26_045158_create_verification_code_table.php" reason="Added nullable string payload column (table never migrated, in-place edit)."/>
+            <change action="edit" path="lang/en/auth.php" reason="auth.verification group: invalid/used/expired/token_valid/email_verified/password_reset/email_changed/failed."/>
+            <change action="edit" path="docs/api.xml" reason="Four endpoint entries added with full request/response contracts; business-register 201 summary records the queued verify link."/>
+            <change action="edit" path="docs/architecture.xml" reason="Registered five new files, re-listed VerificationCodeService, refreshed controllers/requests/jobs/routes/lang/tests summaries including the id/validation.php gap note."/>
+            <change action="edit" path="docs/memory.xml" reason="New verification-API decision entry, environment verification-approach now cites in-memory tests, currentState rewritten (pending: frontend pages, link-issue endpoints, auth register, id validation lang)."/>
+        </changes>
+        <verification>php artisan test: 9 passed / 34 assertions / 0 failed on sqlite in-memory (real end-to-end HTTP through the full stack including the businesses_id fatal fix, which the old DB-free checks could never have caught); php -l clean on all eight changed/created PHP files; route:list shows the new routes. Not covered: live pgsql behavior and actual email delivery (log driver). Commits follow the AGENTS.md convention as feat/test/docs topics.</verification>
+    </entry>
+
 </log>

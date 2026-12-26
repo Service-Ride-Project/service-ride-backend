@@ -5,7 +5,7 @@
   status with its meaning. Format and maintenance rules: AGENTS.md.
   Never delete entries; flip the status attribute instead.
 -->
-<api project="ServiceRideBackend" updated="2026-12-26">
+<api project="ServiceRideBackend" updated="2026-12-27">
 
     <endpoint id="business-register" method="POST" path="/api/business/register"
               auth="public" handler="BusinessController@register" status="implemented">
@@ -25,13 +25,62 @@
             <field name="business.longitude" type="float" rules="required|numeric|between:-180,180"/>
             <field name="business.postal_code" type="string" rules="required|string|max:10"/>
         </request>
-        <response status="201" summary="owner account, business, and OWNER employee link created in one transaction">
+        <response status="201" summary="owner account, business, and OWNER employee link created in one transaction; verify_email magic-link email queued for the owner">
             {"message": "Business registered successfully.", "data": {"user_id": 1, "business_id": 1, "slug": "nama-bisnis-Ab12Cd34Ef"}}
         </response>
         <response status="422" summary="validation failed (see request rules); standard Laravel error bag"/>
         <response status="500" summary="registration transaction failed and was rolled back; generic message only, exception logged server-side">
             {"message": "Business registration failed. Please try again."}
         </response>
+    </endpoint>
+
+    <endpoint id="verify-email" method="POST" path="/api/verify/email"
+              auth="public" handler="VerificationController@verifyEmail" status="implemented">
+        <request class="App\Http\Requests\VerificationTokenRequest">
+            <field name="token" type="string" rules="required|string|size:36 (verification_code.uuid of a verify_email record)"/>
+        </request>
+        <response status="200" summary="email verified: used flag set, email_verified_at now, Pending promoted to Verified; data.profile decides the frontend page and business_owner additionally queues the welcome email">
+            {"message": "Email verified successfully. You can log in now.", "data": {"profile": "individual | business_owner | business_employee", "business": {"business_id": 1, "name": "Bengkit", "slug": "bengkit-ab12cd34ef", "role": "OWNER"}}}
+        </response>
+        <response status="422" summary="token unknown / already used / expired, or token field failed validation (auth.verification.* messages)"/>
+        <response status="500" summary="database write failed and the transaction rolled back; generic auth.verification.failed message, exception logged"/>
+    </endpoint>
+
+    <endpoint id="verification-check" method="POST" path="/api/verify/check"
+              auth="public" handler="VerificationController@checkToken" status="implemented">
+        <request class="App\Http\Requests\VerificationTokenRequest">
+            <field name="token" type="string" rules="required|string|size:36 (any purpose)"/>
+        </request>
+        <response status="200" summary="token exists, unused and unexpired; frontend uses data.for to pick the follow-up form">
+            {"message": "The verification link is valid.", "data": {"for": "forgot_password", "expires_at": "2026-12-28T01:00:00+07:00"}}
+        </response>
+        <response status="422" summary="token unknown / already used / expired (auth.verification.* messages)"/>
+    </endpoint>
+
+    <endpoint id="forgot-password-reset" method="POST" path="/api/forgot-password/reset"
+              auth="public" handler="VerificationController@resetPassword" status="implemented">
+        <request class="App\Http\Requests\ForgotPasswordResetRequest">
+            <field name="token" type="string" rules="required|string|size:36 (forgot_password record)"/>
+            <field name="password" type="string" rules="required|string|min:8|confirmed"/>
+            <field name="password_confirmation" type="string" rules="required|string|min:8|same:password"/>
+        </request>
+        <response status="200" summary="token consumed atomically and password re-hashed in one transaction">
+            {"message": "Password updated successfully. You can log in with your new password."}
+        </response>
+        <response status="422" summary="validation failed or token unknown / used / expired (auth.verification.* messages)"/>
+        <response status="500" summary="database write failed and the transaction rolled back; generic auth.verification.failed message, exception logged"/>
+    </endpoint>
+
+    <endpoint id="change-email-confirm" method="POST" path="/api/change-email/confirm"
+              auth="public" handler="VerificationController@confirmChangeEmail" status="implemented">
+        <request class="App\Http\Requests\VerificationTokenRequest">
+            <field name="token" type="string" rules="required|string|size:36 (change_email record whose payload stores the new address)"/>
+        </request>
+        <response status="200" summary="token consumed; user email replaced by the payload address and marked verified immediately">
+            {"message": "Email address changed successfully.", "data": {"email": "new@example.test"}}
+        </response>
+        <response status="422" summary="validation failed, token unknown / used / expired, or record without payload (auth.verification.* messages)"/>
+        <response status="500" summary="database write failed and the transaction rolled back; generic auth.verification.failed message, exception logged"/>
     </endpoint>
 
 </api>

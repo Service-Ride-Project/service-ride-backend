@@ -43,24 +43,28 @@
         </path>
 
         <path value="app/Services/" purpose="Thin controller-model bridges: plain return values, no ValidationException or i18n strings; each owns its model's queries.">
-            <file name="UserService.php" class="App\Services\UserService" summary="store(name, email, password) creates a user and returns the model; other account methods intentionally removed 2026-12-26, pending re-implementation."/>
-            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user + business + OWNER employee_business link and returns the three created models."/>
+            <file name="UserService.php" class="App\Services\UserService" summary="store(name, email, password) creates a user; markEmailVerified, updatePassword and changeEmail apply verified-token writes (status Pending to Verified, never touching Blocked)."/>
+            <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (is_business_account=true) + business + OWNER employee_business link and returns the three models; employeeLink(user) reads the pivot with business preloaded."/>
+            <file name="VerificationCodeService.php" class="App\Services\VerificationCodeService" summary="Re-created 2026-12-27 as exclusive owner of verification_code queries: find(uuid, purpose) loads a record with user attached; consume(code) atomically flips unused+unexpired to used (conditional UPDATE, race-safe)."/>
         </path>
 
         <path value="app/Http/Controllers/" purpose="HTTP layer (thin; early stage).">
             <file name="Controller.php" class="App\Http\Controllers\Controller" summary="Empty base controller."/>
             <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="registerUser() is an empty stub — API auth wiring deliberately deferred (see docs/memory.xml decision 2026-12-26)."/>
-            <file name="BusinessController.php" class="App\Http\Controllers\BusinessController" summary="register(BusinessRegisterRequest, BusinessService): partner self-registration endpoint; 201 with ids/slug, logs and returns 500 on transaction failure."/>
+            <file name="BusinessController.php" class="App\Http\Controllers\BusinessController" summary="register(BusinessRegisterRequest, BusinessService): partner self-registration endpoint; 201 with ids/slug plus queued verify_email link, logs and returns 500 on transaction failure."/>
+            <file name="VerificationController.php" class="App\Http\Controllers\VerificationController" summary="Consumes magic-link tokens (all public POST, token in body): verifyEmail (profile individual/business_owner/business_employee, queues welcome for owners), checkToken (pre-check any purpose), resetPassword, confirmChangeEmail; each write is a race-safe consume+update transaction; handles Laravel-13 int-typed timestamp cast defensively."/>
         </path>
 
         <path value="app/Http/Requests/" purpose="Form Request validation (where i18n messages live).">
             <file name="AuthRegisterUserRequest.php" class="App\Http\Requests\AuthRegisterUserRequest" summary="Validation rules for user registration input."/>
             <file name="BusinessRegisterRequest.php" class="App\Http\Requests\BusinessRegisterRequest" summary="Rules for POST api/business/register: owner account fields + nested business.* profile (see docs/api.xml contract)."/>
+            <file name="VerificationTokenRequest.php" class="App\Http\Requests\VerificationTokenRequest" summary="token required|string|size:36; shared by verify/email, verify/check and change-email/confirm."/>
+            <file name="ForgotPasswordResetRequest.php" class="App\Http\Requests\ForgotPasswordResetRequest" summary="token + password min:8 confirmed + password_confirmation same:password for api/forgot-password/reset."/>
         </path>
 
         <path value="app/Jobs/" purpose="Queued jobs.">
-            <file name="SendVerificationCodeJob.php" class="App\Jobs\SendVerificationCodeJob" summary="ShouldQueue job taking (User, VerificationCodeForEnum, ?email): assembles and persists the VerificationCode row (uuid7 = magic-link token, 24h expiry for verify_email/change_email, 60min for forgot_password, user linked) then sends VerificationCodeMail; OTP code generation removed 2026-12-27."/>
-            <file name="SendBusinessWelcomeJob.php" class="App\Jobs\SendBusinessWelcomeJob" summary="ShouldQueue job taking (Businesses, User) that mails BusinessWelcomeMail to the owner after successful business registration; NOT dispatched anywhere yet (wiring deferred by owner)."/>
+            <file name="SendVerificationCodeJob.php" class="App\Jobs\SendVerificationCodeJob" summary="ShouldQueue job taking (User, VerificationCodeForEnum, ?email, ?payload): assembles and persists the VerificationCode row (uuid7 = magic-link token, 24h expiry for verify_email/change_email, 60min for forgot_password, payload holds the new address for change_email) then sends VerificationCodeMail."/>
+            <file name="SendBusinessWelcomeJob.php" class="App\Jobs\SendBusinessWelcomeJob" summary="ShouldQueue job taking (Businesses, User) that mails BusinessWelcomeMail; dispatched by VerificationController@verifyEmail once a business OWNER verifies their email."/>
         </path>
 
         <path value="app/Mail/" purpose="Mailables.">
@@ -106,7 +110,7 @@
 
         <path value="routes/" purpose="Route definitions.">
             <file name="web.php" summary="GET / welcome view; dev-only GET /dev/email-preview/verification-code (404 in production, renders the mailable without a DB)."/>
-            <file name="api.php" summary="POST /business/register (public, BusinessController@register); GET /user (auth:api passport) returning the authenticated user; the API surface grows here."/>
+            <file name="api.php" summary="Public POSTs: /business/register (BusinessController@register) plus magic-link consumers /verify/email, /verify/check, /forgot-password/reset, /change-email/confirm (VerificationController); GET /user (auth:api passport); the API surface grows here."/>
             <file name="console.php" summary="Closure-based commands (default inspire)."/>
         </path>
 
@@ -117,9 +121,10 @@
         </path>
 
         <path value="lang/" purpose="Translations.">
-            <file name="en/" summary="auth, business (enum labels + registration messages), email (verification + business_welcome groups), pagination, passwords, validation."/>
+            <file name="en/" summary="auth (incl. verification messages), business (enum labels + registration messages), email (verification + business_welcome groups), pagination, passwords, validation."/>
             <file name="id/email.php" summary="Indonesian email strings (verification + business_welcome groups)."/>
             <file name="id/business.php" summary="Indonesian business registration messages and permit_type labels."/>
+            <file name="id/auth.php" summary="Indonesian auth defaults + verification messages. Note: id/validation.php still missing, so validation errors render English for id locale (framework fallback en)."/>
         </path>
 
         <path value="public/" purpose="Web entry point (index.php), favicon, robots.txt, logo_square.avif."/>
@@ -134,7 +139,8 @@
         </path>
 
         <path value="tests/" purpose="PHPUnit suites.">
-            <file name="Feature/ExampleTest.php, Unit/ExampleTest.php" summary="Skeleton tests only; no project tests written yet."/>
+            <file name="Feature/VerificationFlowTest.php" summary="Seven E2E tests on sqlite in-memory: verify-email happy/expired/reused, owner queues welcome, employee queues nothing, forgot-password check+reset, change-email payload adoption, registration queues verify link."/>
+            <file name="Feature/ExampleTest.php, Unit/ExampleTest.php" summary="Skeleton tests."/>
         </path>
     </layout>
 
