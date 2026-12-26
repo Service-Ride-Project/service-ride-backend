@@ -64,6 +64,13 @@
             <file name="ForgotPasswordRequest.php" class="App\Http\Requests\ForgotPasswordRequest" summary="email required for POST /api/forgot-password."/>
         </path>
 
+        <path value="app/Http/Resources/" purpose="JsonResource classes holding the repeated response shapes so controllers stay thin.">
+            <file name="UserResource.php" class="App\Http\Resources\UserResource" summary="Account identity block {id, name, email}; never exposes secrets."/>
+            <file name="BusinessSummaryResource.php" class="App\Http\Resources\BusinessSummaryResource" summary="Shared business block {business_id, name, slug, role} from {business, role}."/>
+            <file name="LoginResource.php" class="App\Http\Resources\LoginResource" summary="Payload of both login endpoints: access_token/token_type/expires_in/not_verified_email/user, business block only when the login was business-scoped."/>
+            <file name="VerifyEmailResource.php" class="App\Http\Resources\VerifyEmailResource" summary="verify-email payload {profile, business|null}; controllers embed via ->resolve(request) so no extra data wrapper appears."/>
+        </path>
+
         <path value="app/Jobs/" purpose="Queued jobs.">
             <file name="SendVerificationCodeJob.php" class="App\Jobs\SendVerificationCodeJob" summary="ShouldQueue job taking (User, VerificationCodeForEnum, ?email, ?payload): assembles and persists the VerificationCode row (uuid7 = magic-link token, 24h expiry for verify_email/change_email, 60min for forgot_password, payload holds the new address for change_email) then sends VerificationCodeMail."/>
             <file name="SendBusinessWelcomeJob.php" class="App\Jobs\SendBusinessWelcomeJob" summary="ShouldQueue job taking (Businesses, User) that mails BusinessWelcomeMail; dispatched by VerificationController@verifyEmail once a business OWNER verifies their email."/>

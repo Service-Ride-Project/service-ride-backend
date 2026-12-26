@@ -6,6 +6,7 @@ use App\Enums\EmployeeBusinessEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\ForgotPasswordResetRequest;
 use App\Http\Requests\VerificationTokenRequest;
+use App\Http\Resources\VerifyEmailResource;
 use App\Jobs\SendBusinessWelcomeJob;
 use App\Models\VerificationCode;
 use App\Services\BusinessService;
@@ -81,33 +82,24 @@ class VerificationController extends Controller
         }
 
         $profile = 'individual';
-        $business = null;
-        $link = null;
+        $access = null;
 
         if ($user->is_business_account) {
             $link = $this->businessService->employeeLink($user);
             if ($link !== null) {
                 $isOwner = $link->role === EmployeeBusinessEnum::OWNER;
                 $profile = $isOwner ? 'business_owner' : 'business_employee';
-                $business = [
-                    'business_id' => $link->businesses_id,
-                    'name' => $link->businesses->name,
-                    'slug' => $link->businesses->slug,
-                    'role' => $link->role->name,
-                ];
+                $access = ['business' => $link->businesses, 'role' => $link->role];
             }
         }
 
         if ($profile === 'business_owner') {
-            SendBusinessWelcomeJob::dispatch($link->businesses, $user);
+            SendBusinessWelcomeJob::dispatch($access['business'], $user);
         }
 
         return response()->json([
             'message' => __('auth.verification.email_verified'),
-            'data' => [
-                'profile' => $profile,
-                'business' => $business,
-            ],
+            'data' => VerifyEmailResource::make(['profile' => $profile, 'access' => $access])->resolve($request),
         ], Response::HTTP_OK);
     }
 

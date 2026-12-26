@@ -365,4 +365,30 @@
         <verification>php artisan test: 20 passed / 122 assertions / 0 failed (unverified login flag on both endpoints, logout 401-after-revoke + other-token-still-valid, resend invalidates old pending link and queues new, already-verified 422, unauthenticated 401); php -l clean on all changed files; xmllint on all four docs XML files. Same real-env caveat as before: personal access client must exist once (passport:client --personal).</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T13:00:00+07:00" author="assistant" task="extract repeated response shapes into API Resources">
+        <summary>
+            Owner asked whether Laravel has a mechanism for response shapes (it does: JsonResource
+            classes under app/Http/Resources) and to use it so controllers stop repeating identical
+            payload literals. Four resources created: UserResource (identity block), BusinessSummaryResource
+            (business_id/name/slug/role block), LoginResource (full login payload shared by /api/login
+            and /api/business/{slug}/login, business block conditional) and VerifyEmailResource
+            (profile + business|null). AuthController@loginUser, BusinessController@login and
+            VerificationController@verifyEmail now build one resource and embed it with
+            -&gt;resolve(request) - resolve, not raw serialization, because JsonResource otherwise wraps
+            itself in an extra "data" key inside the message+data envelope. Wire format unchanged:
+            existing contract in docs/api.xml and all assertions still match without edits.
+        </summary>
+        <changes>
+            <change action="create" path="app/Http/Resources/UserResource.php" reason="Generated via php artisan make:resource; {id, name, email} only."/>
+            <change action="create" path="app/Http/Resources/BusinessSummaryResource.php" reason="Generated; maps {business, role} to the block both login and verify responses embed."/>
+            <change action="create" path="app/Http/Resources/LoginResource.php" reason="Generated; single definition of the login payload incl. not_verified_email; when() drops the business key for individual logins exactly as before."/>
+            <change action="create" path="app/Http/Resources/VerifyEmailResource.php" reason="Generated; {profile, business|null} shape preserved."/>
+            <change action="edit" path="app/Http/Controllers/AuthController.php" reason="loginUser returns LoginResource payload; inline array literal removed."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="login returns LoginResource payload with access block; inline literal removed."/>
+            <change action="edit" path="app/Http/Controllers/VerificationController.php" reason="verifyEmail builds profile/access variables and returns VerifyEmailResource; duplicate business array literal removed."/>
+            <change action="edit" path="docs/architecture.xml" reason="New app/Http/Resources/ path registered with the four files."/>
+        </changes>
+        <verification>php -l clean on all four resources and three controllers; php artisan test: 20 passed / 122 assertions / 0 failed - byte-identical response shapes proven by the unchanged contract assertions; xmllint on docs XML files. api.xml needed no update because the wire format did not change.</verification>
+    </entry>
+
 </log>

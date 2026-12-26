@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\AuthLoginRequest;
 use App\Http\Requests\BusinessRegisterRequest;
+use App\Http\Resources\LoginResource;
 use App\Jobs\SendVerificationCodeJob;
 use App\Services\BusinessService;
 use App\Services\UserService;
@@ -133,23 +134,12 @@ class BusinessController extends Controller
 
         return response()->json([
             'message' => __('auth.login.success'),
-            'data' => [
-                'access_token' => $token->accessToken,
-                'token_type' => 'Bearer',
-                'expires_in' => $token->expiresIn,
+            'data' => LoginResource::make([
+                'token' => $token,
+                'user' => $user,
                 'not_verified_email' => $gate === 'unverified',
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ],
-                'business' => [
-                    'business_id' => $business->id,
-                    'name' => $business->name,
-                    'slug' => $business->slug,
-                    'role' => $membership->role->name,
-                ],
-            ],
+                'access' => ['business' => $business, 'role' => $membership->role],
+            ])->resolve($request),
         ], Response::HTTP_OK);
     }
 }

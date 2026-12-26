@@ -6,6 +6,7 @@ use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\AuthLoginRequest;
 use App\Http\Requests\AuthRegisterUserRequest;
 use App\Http\Requests\ForgotPasswordRequest;
+use App\Http\Resources\LoginResource;
 use App\Jobs\SendVerificationCodeJob;
 use App\Services\UserService;
 use App\Services\VerificationCodeService;
@@ -106,17 +107,11 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => __('auth.login.success'),
-            'data' => [
-                'access_token' => $token->accessToken,
-                'token_type' => 'Bearer',
-                'expires_in' => $token->expiresIn,
+            'data' => LoginResource::make([
+                'token' => $token,
+                'user' => $user,
                 'not_verified_email' => $gate === 'unverified',
-                'user' => [
-                    'id' => $user->id,
-                    'name' => $user->name,
-                    'email' => $user->email,
-                ],
-            ],
+            ])->resolve($request),
         ], Response::HTTP_OK);
     }
 
