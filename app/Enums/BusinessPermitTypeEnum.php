@@ -2,7 +2,7 @@
 
 namespace App\Enums;
 
-enum BusinessePermitTypeEnum: int
+enum BusinessPermitTypeEnum: int
 {
     case BUSINESS_ESTABLISHMENT = 1;
     case BUSINESS_REGISTRATION_NUMBER = 2;

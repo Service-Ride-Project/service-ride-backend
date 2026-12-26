@@ -1,0 +1,25 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration {
+    public function up(): void
+    {
+        Schema::create('employee_business', function (Blueprint $table) {
+            $table->id();
+            $table->string('nama');
+            $table->foreignId('user_id')->constrained('users');
+            $table->foreignId('businesses_id')->constrained('businesses');
+            $table->unsignedTinyInteger('role');
+            $table->unique(['user_id', 'businesses_id'], "employee_business_unique");
+            $table->timestamps();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::dropIfExists('employee_business');
+    }
+};

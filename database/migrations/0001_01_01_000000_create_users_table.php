@@ -17,7 +17,7 @@ return new class extends Migration {
             $table->string('profile')->nullable();
             $table->date('birthday')->nullable();
             $table->enum('gender', ['male', 'female', 'not_specified'])->nullable();
-            $table->unsignedTinyInteger('status')->default(\App\Enums\UserStatus::Pending->value);
+            $table->unsignedTinyInteger('status')->default(\App\Enums\UserStatusEnum::Pending->value);
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

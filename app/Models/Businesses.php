@@ -2,7 +2,8 @@
 
 namespace App\Models;
 
-use App\Enums\BusinessePermitTypeEnum;
+use App\Enums\BusinessPermitStatusEnum;
+use App\Enums\BusinessPermitTypeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -17,7 +18,8 @@ class Businesses extends Model
         return [
             'opening_hours' => 'array',
             'permit_snapshots' => 'array',
-            'permit_status' => BusinessePermitTypeEnum::class,
+            'permit_type' => BusinessPermitTypeEnum::class,
+            'permit_status' => BusinessPermitStatusEnum::class,
         ];
     }
 }
