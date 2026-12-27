@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Jobs\SendBusinessWelcomeJob;
@@ -84,7 +85,7 @@ class VerificationFlowTest extends TestCase
     public function test_business_owner_verification_queues_welcome_email(): void
     {
         Queue::fake();
-        $user = $this->pendingUser(['is_business_account' => true]);
+        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
         $business = Businesses::create([
             'slug' => 'bengkit-ab12cd34ef',
             'name' => 'Bengkit',
@@ -98,7 +99,7 @@ class VerificationFlowTest extends TestCase
         EmployeeBusiness::create([
             'user_id' => $user->id,
             'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::OWNER,
+            'role' => EmployeeBusinessEnum::Owner,
         ]);
         $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
 
@@ -106,7 +107,7 @@ class VerificationFlowTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_owner')
             ->assertJsonPath('data.business.slug', 'bengkit-ab12cd34ef')
-            ->assertJsonPath('data.business.role', 'OWNER');
+            ->assertJsonPath('data.business.role', 'owner');
 
         Queue::assertPushed(SendBusinessWelcomeJob::class, 1);
     }
@@ -114,7 +115,7 @@ class VerificationFlowTest extends TestCase
     public function test_business_employee_verification_queues_nothing(): void
     {
         Queue::fake();
-        $user = $this->pendingUser(['is_business_account' => true]);
+        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
         $business = Businesses::create([
             'slug' => 'bengkit-ab12cd34ef',
             'name' => 'Bengkit',
@@ -128,14 +129,14 @@ class VerificationFlowTest extends TestCase
         EmployeeBusiness::create([
             'user_id' => $user->id,
             'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::MECHANIC,
+            'role' => EmployeeBusinessEnum::Mechanic,
         ]);
         $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
 
         $this->postJson('/api/verify/email', ['token' => $code->uuid])
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_employee')
-            ->assertJsonPath('data.business.role', 'MECHANIC');
+            ->assertJsonPath('data.business.role', 'mechanic');
 
         Queue::assertNothingPushed();
     }
@@ -202,6 +203,6 @@ class VerificationFlowTest extends TestCase
         Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) {
             return $job->for === VerificationCodeForEnum::VERIFY_MAIL;
         });
-        $this->assertTrue((bool) User::where('email', 'rovino@example.test')->value('is_business_account'));
+        $this->assertSame(UserAccountRoleEnum::Business, User::where('email', 'rovino@example.test')->firstOrFail()->role);
     }
 }

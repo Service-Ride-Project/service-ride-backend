@@ -725,6 +725,111 @@
                 }
             }
         },
+        "/super-admin/login": {
+            "post": {
+                "operationId": "superAdmin.login",
+                "description": "Regular and business accounts are refused here with 422 so each account\nkind always signs in through its own endpoint; the issued token carries\nno business block, and data.user.role tells the client to render the\nstaff surface.",
+                "summary": "Log in a platform staff account and issue a Passport token",
+                "tags": [
+                    "SuperAdmin"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AuthLoginRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Bearer token issued for a staff session; data.user.role is super_admin and no business block is returned.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/LoginResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "403": {
+                        "description": "The account is blocked.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "This account has been blocked."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unknown email or wrong password; the message is identical for both cases.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "const": "These credentials do not match our records."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded: 5 requests per minute per IP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": []
+            }
+        },
         "/verify/email": {
             "post": {
                 "operationId": "verification.verifyEmail",
@@ -745,7 +850,7 @@
                 },
                 "responses": {
                     "200": {
-                        "description": "Email verified and the account activated for login. data.profile selects the success page (individual | business_owner | business_employee); data.business is null for individual accounts.",
+                        "description": "Email verified and the account activated for login. data.profile selects the success page (individual | business_owner | business_employee | super_admin); data.business is null for accounts without a business link.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -1903,12 +2008,16 @@
                             },
                             "email": {
                                 "type": "string"
+                            },
+                            "role": {
+                                "type": "string"
                             }
                         },
                         "required": [
                             "id",
                             "name",
-                            "email"
+                            "email",
+                            "role"
                         ]
                     },
                     "business": {

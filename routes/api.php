@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\PaymentMethodController;
+use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\WalletController;
 use Illuminate\Http\Request;
@@ -15,6 +16,7 @@ Route::post('/forgot-password', [AuthController::class, 'forgotPassword'])->midd
 Route::post('/business/{slug}/login', [BusinessController::class, 'login'])
     ->middleware('throttle:5,1')
     ->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/super-admin/login', [SuperAdminController::class, 'login'])->middleware('throttle:5,1');
 
 Route::post('/business/register', [BusinessController::class, 'register']);
 

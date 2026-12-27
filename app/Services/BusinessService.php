@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\User;
@@ -22,7 +23,7 @@ class BusinessService
      * Registers a business owner in a single transaction: creates the User,
      * a Businesses row whose slug is generated from the business name plus a
      * random suffix, an EmployeeBusiness link assigning the user the
-     * EmployeeBusinessEnum::OWNER role, and the business wallet. The owner
+     * EmployeeBusinessEnum::Owner role, and the business wallet. The owner
      * gets no personal wallet - business money only flows through that
      * business wallet. Performs no input validation — every key listed below
      * must already exist in the arrays. On failure the transaction is rolled
@@ -31,8 +32,8 @@ class BusinessService
      * @param array{name: string, email: string, password: string} $dataUser
      *        Owner account data: display name, email (must be unique), and
      *        plain-text password, hashed with Hash::make before storage.
-     *        No key may be missing or null. The created account is flagged
-     *        is_business_account automatically.
+     *        No key may be missing or null. The created account is given the
+     *        business account role automatically.
      * @param array{name: string, desc: ?string, logo: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
      *        Business profile data: name (also seeds the unique slug),
      *        optional description and logo path, province/city identifiers
@@ -57,7 +58,7 @@ class BusinessService
                 'name' => $dataUser['name'],
                 'email' => $dataUser['email'],
                 'password' => Hash::make($dataUser['password']),
-                'is_business_account' => true,
+                'role' => UserAccountRoleEnum::Business,
             ]);
 
             $business = Businesses::create([
@@ -76,7 +77,7 @@ class BusinessService
             $employee = EmployeeBusiness::create([
                 'user_id' => $user->id,
                 'businesses_id' => $business->id,
-                'role' => EmployeeBusinessEnum::OWNER,
+                'role' => EmployeeBusinessEnum::Owner,
             ]);
 
             $this->wallets->ensureBusinessWallet($business);

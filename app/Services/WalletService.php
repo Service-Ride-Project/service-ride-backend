@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\FeeTypeEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\WalletActionResultEnum;
 use App\Enums\WalletTransactionStatusEnum;
 use App\Enums\WalletTransactionTypeEnum;
@@ -33,12 +34,12 @@ class WalletService
      * The personal wallet of a regular user, created on first call.
      *
      * @param User $user The account.
-     * @return Wallet|null Null when the account is a business account, which
-     *         uses ensureBusinessWallet() instead of a personal wallet.
+     * @return Wallet|null Null for business accounts, which keep funds in
+     *         ensureBusinessWallet(); super admin accounts do get one.
      */
     public function ensureUserWallet(User $user): ?Wallet
     {
-        if ($user->is_business_account) {
+        if ($user->role === UserAccountRoleEnum::Business) {
             return null;
         }
 

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Jobs\SendVerificationCodeJob;
@@ -50,7 +51,7 @@ class AuthFlowTest extends TestCase
     private function verifiedBusinessUser(Businesses $business, EmployeeBusinessEnum $role): User
     {
         $user = User::factory()->create([
-            'is_business_account' => true,
+            'role' => UserAccountRoleEnum::Business,
             'status' => UserStatusEnum::Verified->value,
         ]);
         EmployeeBusiness::create([
@@ -76,7 +77,7 @@ class AuthFlowTest extends TestCase
 
         $user = User::where('email', 'rovino@example.test')->firstOrFail();
         $this->assertNull($user->email_verified_at);
-        $this->assertFalse((bool) $user->is_business_account);
+        $this->assertSame(UserAccountRoleEnum::User, $user->role);
         Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) use ($user) {
             return $job->for === VerificationCodeForEnum::VERIFY_MAIL && $job->user->is($user);
         });
@@ -113,19 +114,21 @@ class AuthFlowTest extends TestCase
         $plain = User::factory()->unverified()->create();
         $this->postJson('/api/login', ['email' => $plain->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.not_verified_email', true);
+            ->assertJsonPath('data.not_verified_email', true)
+            ->assertJsonPath('data.user.role', 'user');
 
         $business = $this->business();
-        $user = User::factory()->unverified()->create(['is_business_account' => true]);
+        $user = User::factory()->unverified()->create(['role' => UserAccountRoleEnum::Business]);
         EmployeeBusiness::create([
             'user_id' => $user->id,
             'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::OWNER,
+            'role' => EmployeeBusinessEnum::Owner,
         ]);
         $this->postJson("/api/business/{$business->slug}/login", ['email' => $user->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.not_verified_email', true)
-            ->assertJsonPath('data.business.role', 'OWNER');
+            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.business.role', 'owner');
     }
 
     public function test_user_login_rejections(): void
@@ -144,7 +147,7 @@ class AuthFlowTest extends TestCase
             ->assertJsonPath('message', __('auth.login.blocked'));
 
         $business = $this->business();
-        $businessUser = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::OWNER);
+        $businessUser = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
         $this->postJson('/api/login', ['email' => $businessUser->email, 'password' => 'password'])
             ->assertStatus(422)
             ->assertJsonPath('message', __('auth.login.use_business_login'));
@@ -154,19 +157,19 @@ class AuthFlowTest extends TestCase
     {
         $business = $this->business();
         $other = $this->business();
-        $owner = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::OWNER);
-        $mechanic = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::MECHANIC);
-        $stranger = $this->verifiedBusinessUser($other, EmployeeBusinessEnum::OPERATIONS);
+        $owner = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
+        $mechanic = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Mechanic);
+        $stranger = $this->verifiedBusinessUser($other, EmployeeBusinessEnum::Operations);
 
         $this->postJson("/api/business/{$business->slug}/login", ['email' => $owner->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.business.slug', $business->slug)
-            ->assertJsonPath('data.business.role', 'OWNER')
+            ->assertJsonPath('data.business.role', 'owner')
             ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'user', 'business']]);
 
         $this->postJson("/api/business/{$business->slug}/login", ['email' => $mechanic->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.business.role', 'MECHANIC');
+            ->assertJsonPath('data.business.role', 'mechanic');
 
         $this->postJson("/api/business/{$business->slug}/login", ['email' => $stranger->email, 'password' => 'password'])
             ->assertStatus(403)

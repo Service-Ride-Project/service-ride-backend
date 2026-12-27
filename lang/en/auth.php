@@ -27,6 +27,8 @@ return [
         'blocked' => 'This account has been blocked.',
         'use_business_login' => 'This is a business account. Sign in through the business login page instead.',
         'not_business_account' => 'This account is not a business account.',
+        'use_super_admin_login' => 'This is a Service Ride staff account. Sign in through the staff login page instead.',
+        'not_super_admin_account' => 'This account is not a Service Ride staff account.',
         'unknown_business' => 'Business not found.',
         'not_member' => 'This account is not a member of that business.',
     ],

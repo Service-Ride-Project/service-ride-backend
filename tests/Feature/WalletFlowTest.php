@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Enums\EmployeeBusinessEnum;
 use App\Enums\FeeTypeEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Businesses;
@@ -199,7 +200,7 @@ class WalletFlowTest extends TestCase
 
     public function test_personal_wallet_endpoints_reject_business_accounts(): void
     {
-        $user = User::factory()->create(['is_business_account' => true]);
+        $user = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
 
         $this->withHeaders($this->bearer($user))->getJson('/api/wallet')
             ->assertStatus(422)
@@ -209,18 +210,18 @@ class WalletFlowTest extends TestCase
     public function test_business_wallet_requires_ownership(): void
     {
         $business = $this->businessWith('bengkit-own');
-        $owner = User::factory()->create(['is_business_account' => true]);
-        $mechanic = User::factory()->create(['is_business_account' => true]);
+        $owner = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
+        $mechanic = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
         $stranger = User::factory()->create();
         EmployeeBusiness::create([
             'user_id' => $owner->id,
             'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::OWNER,
+            'role' => EmployeeBusinessEnum::Owner,
         ]);
         EmployeeBusiness::create([
             'user_id' => $mechanic->id,
             'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::MECHANIC,
+            'role' => EmployeeBusinessEnum::Mechanic,
         ]);
 
         $this->withHeaders($this->bearer($owner))->getJson('/api/business/bengkit-own/wallet')

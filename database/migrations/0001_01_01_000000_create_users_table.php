@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\UserStatusEnum;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -19,7 +20,8 @@ return new class extends Migration {
             $table->date('birthday')->nullable();
             $table->enum('gender', ['male', 'female'])->nullable();
             $table->unsignedTinyInteger('status')->default(UserStatusEnum::Pending->value);
-            $table->boolean('is_business_account')->default(false);
+            // Account kind: 1 = User, 2 = Business, 3 = SuperAdmin (App\Enums\UserAccountRoleEnum).
+            $table->unsignedTinyInteger('role')->default(UserAccountRoleEnum::User->value);
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

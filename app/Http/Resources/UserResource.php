@@ -15,8 +15,10 @@ class UserResource extends JsonResource
 {
     /**
      * @param Request $request The incoming request (unused for shaping).
-     * @return array{id: int, name: string, email: string} Identity fields only;
-     *         password and tokens are never exposed.
+     * @return array{id: int, name: string, email: string, role: string}
+     *         Identity fields plus the account kind (user | business |
+     *         super_admin) so the client can adapt its surface; password and
+     *         tokens are never exposed.
      */
     public function toArray(Request $request): array
     {
@@ -24,6 +26,7 @@ class UserResource extends JsonResource
             'id' => $this->resource->id,
             'name' => $this->resource->name,
             'email' => $this->resource->email,
+            'role' => $this->resource->role->wire(),
         ];
     }
 }

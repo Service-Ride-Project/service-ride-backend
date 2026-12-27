@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\AuthLoginRequest;
 use App\Http\Requests\AuthRegisterUserRequest;
@@ -87,11 +88,11 @@ class AuthController extends Controller
      * @return JsonResponse 200 with data.access_token (RS256 JWT, 15-day
      *         expiry), token_type Bearer, expires_in seconds,
      *         data.not_verified_email (true when the email still needs
-     *         verification) and data.user {id, name, email}; 401 on any
+     *         verification) and data.user {id, name, email, role}; 401 on any
      *         credential mismatch (message identical for unknown email and
      *         wrong password); 403 when the account is blocked; 422 when the
-     *         account is a business account and must use
-     *         POST /api/business/{slug}/login; 429 when rate limited.
+     *         account is not a regular user and must use its own login
+     *         endpoint (per-business or super admin); 429 when rate limited.
      */
     #[OpenApiResponse(200, 'Bearer token issued. Check data.not_verified_email to choose the landing screen.', type: 'array{message: string, data: LoginResource}')]
     #[OpenApiResponse(401, 'Unknown email or wrong password; the message is identical for both cases.')]
@@ -112,9 +113,15 @@ class AuthController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
-        if ($user->is_business_account) {
+        if ($user->role === UserAccountRoleEnum::Business) {
             return response()->json([
                 'message' => __('auth.login.use_business_login'),
+            ], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        if ($user->role === UserAccountRoleEnum::SuperAdmin) {
+            return response()->json([
+                'message' => __('auth.login.use_super_admin_login'),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
         }
 

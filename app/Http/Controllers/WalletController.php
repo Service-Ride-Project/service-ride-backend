@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\WalletActionResultEnum;
 use App\Http\Requests\WalletTopupRequest;
 use App\Http\Requests\WalletWithdrawRequest;
@@ -210,7 +211,7 @@ class WalletController extends Controller
     {
         $user = $request->user();
 
-        if ($user->is_business_account) {
+        if ($user->role === UserAccountRoleEnum::Business) {
             return response()->json([
                 'message' => __('wallet.not_available'),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
@@ -247,7 +248,7 @@ class WalletController extends Controller
         }
 
         $membership = $this->businessService->membership($request->user(), $business);
-        if ($membership === null || $membership->role !== EmployeeBusinessEnum::OWNER) {
+        if ($membership === null || $membership->role !== EmployeeBusinessEnum::Owner) {
             return response()->json([
                 'message' => __('wallet.not_owner'),
             ], Response::HTTP_FORBIDDEN);

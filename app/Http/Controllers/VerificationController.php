@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\ForgotPasswordResetRequest;
 use App\Http\Requests\VerificationTokenRequest;
@@ -46,13 +47,14 @@ class VerificationController extends Controller
      * @param VerificationTokenRequest $request Validated request carrying only
      *        the token (verification_code.uuid of a verify_email record).
      * @return JsonResponse 200 with message and data.profile one of
-     *         "individual", "business_owner", "business_employee" plus
-     *         data.business {business_id, name, slug, role} (null for
-     *         individuals); 422 with invalid/used/expired wording when the
-     *         token cannot be consumed; 500 generic message if the database
-     *         write fails (transaction rolled back, nothing changed).
+     *         "individual", "business_owner", "business_employee",
+     *         "super_admin" plus data.business {business_id, name, slug, role}
+     *         (null unless the account holds a business link); 422 with
+     *         invalid/used/expired wording when the token cannot be consumed;
+     *         500 generic message if the database write fails (transaction
+     *         rolled back, nothing changed).
      */
-    #[OpenApiResponse(200, 'Email verified and the account activated for login. data.profile selects the success page (individual | business_owner | business_employee); data.business is null for individual accounts.', type: 'array{message: string, data: VerifyEmailResource}')]
+    #[OpenApiResponse(200, 'Email verified and the account activated for login. data.profile selects the success page (individual | business_owner | business_employee | super_admin); data.business is null for accounts without a business link.', type: 'array{message: string, data: VerifyEmailResource}')]
     #[OpenApiResponse(500, 'Server error; the transaction rolled back and nothing was changed. Safe to retry the same request.', type: 'array{message: string}')]
     public function verifyEmail(VerificationTokenRequest $request): JsonResponse
     {
@@ -87,10 +89,12 @@ class VerificationController extends Controller
         $profile = 'individual';
         $access = null;
 
-        if ($user->is_business_account) {
+        if ($user->role === UserAccountRoleEnum::SuperAdmin) {
+            $profile = 'super_admin';
+        } elseif ($user->role === UserAccountRoleEnum::Business) {
             $link = $this->businessService->employeeLink($user);
             if ($link !== null) {
-                $isOwner = $link->role === EmployeeBusinessEnum::OWNER;
+                $isOwner = $link->role === EmployeeBusinessEnum::Owner;
                 $profile = $isOwner ? 'business_owner' : 'business_employee';
                 $access = ['business' => $link->businesses, 'role' => $link->role];
             }

@@ -16,6 +16,8 @@ return [
         'blocked' => 'Akun ini telah diblokir.',
         'use_business_login' => 'Ini adalah akun bisnis. Masuk melalui halaman login bisnis terkait.',
         'not_business_account' => 'Akun ini bukan akun bisnis.',
+        'use_super_admin_login' => 'Ini adalah akun internal Service Ride. Masuk melalui halaman login internal.',
+        'not_super_admin_account' => 'Akun ini bukan akun internal Service Ride.',
         'unknown_business' => 'Bisnis tidak ditemukan.',
         'not_member' => 'Akun ini bukan anggota dari bisnis tersebut.',
     ],

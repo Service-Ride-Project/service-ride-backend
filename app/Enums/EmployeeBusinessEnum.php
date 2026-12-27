@@ -4,9 +4,17 @@ namespace App\Enums;
 
 enum EmployeeBusinessEnum: int
 {
-    case OWNER = 1;
-    case OPERATIONS = 2;
-    case MECHANIC = 3;
-    case DRIVER = 4;
-    case WAREHOUSE = 5;
+    case Owner = 1;
+    case Operations = 2;
+    case Mechanic = 3;
+    case Driver = 4;
+    case Warehouse = 5;
+
+    /**
+     * @return string Consumer-facing token, e.g. "warehouse".
+     */
+    public function wire(): string
+    {
+        return \Illuminate\Support\Str::snake($this->name);
+    }
 }

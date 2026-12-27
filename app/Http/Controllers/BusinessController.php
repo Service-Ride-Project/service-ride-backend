@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\UserAccountRoleEnum;
 use App\Enums\VerificationCodeForEnum;
 use App\Http\Requests\AuthLoginRequest;
 use App\Http\Requests\BusinessRegisterRequest;
@@ -124,7 +125,7 @@ class BusinessController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
-        if (!$user->is_business_account) {
+        if ($user->role !== UserAccountRoleEnum::Business) {
             return response()->json([
                 'message' => __('auth.login.not_business_account'),
             ], Response::HTTP_UNPROCESSABLE_ENTITY);
