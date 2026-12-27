@@ -7,6 +7,8 @@ use App\Enums\UserAccountRoleEnum;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\User;
+use App\Support\LikePattern;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -34,12 +36,12 @@ class BusinessService
      *        plain-text password, hashed with Hash::make before storage.
      *        No key may be missing or null. The created account is given the
      *        business account role automatically.
-     * @param array{name: string, desc: ?string, logo: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
+     * @param array{name: string, desc: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
      *        Business profile data: name (also seeds the unique slug),
-     *        optional description and logo path, province/city identifiers
+     *        optional description, province/city identifiers
      *        stored as unsigned integers, address text, WGS84 coordinates as
      *        floats, and a postal code string of at most 10 characters.
-     *        Only desc and logo are nullable.
+     *        Only desc is nullable.
      * @return array{user: \App\Models\User, business: \App\Models\Businesses, employee: \App\Models\EmployeeBusiness}
      *         The three created models in commit order; the caller receives
      *         persisted instances with their database ids set.
@@ -65,7 +67,6 @@ class BusinessService
                 'slug' => Str::slug($dataBusiness['name'], '-') . '-' . Str::random(10),
                 'name' => $dataBusiness['name'],
                 'desc' => $dataBusiness['desc'],
-                'logo' => $dataBusiness['logo'],
                 'province_id' => $dataBusiness['province_id'],
                 'city_id' => $dataBusiness['city_id'],
                 'full_address' => $dataBusiness['full_address'],
@@ -121,6 +122,24 @@ class BusinessService
     public function findBySlug(string $slug): ?Businesses
     {
         return Businesses::query()->where('slug', $slug)->first();
+    }
+
+    /**
+     * Businesses whose name or slug contains the term, for public search.
+     *
+     * @param string $term Non-empty search text; wildcards are matched literally.
+     * @param int $limit Maximum rows returned, at least 1.
+     * @return Collection<int, Businesses> Matches ordered by name, possibly empty.
+     */
+    public function searchPublic(string $term, int $limit): Collection
+    {
+        $like = LikePattern::contains($term);
+
+        return Businesses::query()
+            ->where(fn ($scope) => $scope->where('name', 'like', $like)->orWhere('slug', 'like', $like))
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
     }
 
     /**

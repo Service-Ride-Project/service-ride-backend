@@ -12,7 +12,6 @@ return new class extends Migration {
             $table->string('slug')->unique();
             $table->string('name');
             $table->longText('desc')->nullable();
-            $table->string('logo')->nullable();
 
             // Location
             $table->unsignedInteger('province_id');

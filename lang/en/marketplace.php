@@ -2,6 +2,22 @@
 
 return [
     'failed' => 'The operation failed. Please try again.',
+    'search' => [
+        'results' => 'Search results retrieved.',
+    ],
+    'fulfilment' => [
+        'listed' => 'Order slices retrieved.',
+        'detail' => 'Order slice retrieved.',
+        'updated' => 'Order slice moved to the new stage.',
+        'not_found' => 'Order slice not found for this business.',
+        'invalid_transition' => 'This order slice cannot move to that stage yet.',
+    ],
+    'payment_methods' => [
+        'listed' => 'Payment methods retrieved.',
+        'created' => 'Payment method created.',
+        'updated' => 'Payment method updated.',
+        'not_found' => 'Payment method not found.',
+    ],
     'browse' => [
         'categories' => 'Categories retrieved.',
         'products' => 'Products retrieved.',

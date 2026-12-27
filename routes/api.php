@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BusinessOrderController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CartController;
@@ -9,8 +10,11 @@ use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\SuperAdminPaymentMethodController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\WalletController;
@@ -39,6 +43,7 @@ Route::middleware('throttle:30,1')->group(function (): void {
     Route::get('/products', [CatalogController::class, 'products']);
     Route::get('/products/{slug}', [CatalogController::class, 'product'])->where('slug', '[A-Za-z0-9\-]+');
     Route::get('/couriers', [CatalogController::class, 'couriers']);
+    Route::get('/search', [SearchController::class, 'search']);
 });
 
 // Authenticated (bearer token required; unverified accounts may still call).
@@ -87,10 +92,18 @@ Route::middleware('auth:api')->group(function (): void {
             Route::patch('/products/{product}', [ProductController::class, 'update'])->middleware('throttle:5,1');
             Route::delete('/products/{product}', [ProductController::class, 'destroy'])->middleware('throttle:5,1');
 
+            Route::post('/products/{product}/images', [ProductImageController::class, 'store'])
+                ->middleware(['account:business', 'throttle:10,1']);
+            Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy'])->middleware('throttle:10,1');
+
             Route::post('/products/{product}/variants', [ProductVariantController::class, 'store'])
                 ->middleware(['account:business', 'throttle:5,1']);
             Route::patch('/products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])->middleware('throttle:5,1');
             Route::delete('/products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::get('/orders', [BusinessOrderController::class, 'index']);
+            Route::get('/orders/{shop}', [BusinessOrderController::class, 'show']);
+            Route::patch('/orders/{shop}/status', [BusinessOrderController::class, 'updateStatus'])->middleware('throttle:30,1');
 
             Route::get('/discounts', [DiscountController::class, 'index']);
             Route::post('/discounts', [DiscountController::class, 'store'])
@@ -118,6 +131,15 @@ Route::middleware('auth:api')->group(function (): void {
         Route::get('/orders/{order}', [OrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
     });
+
+    // Platform administration: super admin accounts only.
+    Route::prefix('super-admin')
+        ->middleware('account:super_admin')
+        ->group(function (): void {
+            Route::get('/payment-methods', [SuperAdminPaymentMethodController::class, 'index']);
+            Route::post('/payment-methods', [SuperAdminPaymentMethodController::class, 'store'])->middleware('throttle:10,1');
+            Route::patch('/payment-methods/{method}', [SuperAdminPaymentMethodController::class, 'update'])->middleware('throttle:10,1');
+        });
 
     Route::get('/user', function (Request $request) {
         return $request->user();

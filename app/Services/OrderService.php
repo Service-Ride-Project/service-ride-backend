@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\CheckoutResultEnum;
+use App\Enums\CourierHistoryStatusEnum;
 use App\Enums\DiscountTypeEnum;
+use App\Enums\OrderShopAdvanceResultEnum;
 use App\Enums\OrderShopStatusEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ProductStatusEnum;
@@ -11,6 +13,7 @@ use App\Models\Businesses;
 use App\Models\Cart;
 use App\Models\CartItem;
 use App\Models\Courier;
+use App\Models\CourierHistory;
 use App\Models\Discount;
 use App\Models\Order;
 use App\Models\OrderItem;
@@ -20,6 +23,7 @@ use App\Models\ProductVariant;
 use App\Models\User;
 use App\Models\UserAddress;
 use App\Models\Wallet;
+use App\Jobs\GenerateOrderInvoiceJob;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -184,15 +188,21 @@ class OrderService
      * Whether an order may still be cancelled by its buyer.
      *
      * @param Order $order The order to test.
-     * @return bool True while the goods have not been dispatched yet.
+     * @return bool True while no shop has handed its goods to a courier.
      */
     public function cancellable(Order $order): bool
     {
-        return in_array($order->status, [
+        if (! in_array($order->status, [
             OrderStatusEnum::PendingPayment,
             OrderStatusEnum::Paid,
             OrderStatusEnum::Processing,
-        ], true);
+        ], true)) {
+            return false;
+        }
+
+        return $order->shops->every(
+            fn (OrderShop $shop): bool => in_array($shop->status, [OrderShopStatusEnum::Pending, OrderShopStatusEnum::Packed], true),
+        );
     }
 
     /**
@@ -237,6 +247,196 @@ class OrderService
 
             return $order->refresh()->load(['shops.items', 'shops.courier']);
         });
+    }
+
+    /**
+     * One page of the shop slices a business has to fulfil.
+     *
+     * @param Businesses $business The seller whose slices are listed.
+     * @param OrderShopStatusEnum|null $status Only slices in this stage, or null for all.
+     * @param int $perPage Rows per page.
+     * @return LengthAwarePaginator Shop slices, newest first, with items loaded.
+     */
+    public function pageForBusiness(Businesses $business, ?OrderShopStatusEnum $status, int $perPage): LengthAwarePaginator
+    {
+        return OrderShop::query()
+            ->where('business_id', $business->id)
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->with(['items', 'order'])
+            ->orderByDesc('id')
+            ->paginate($perPage);
+    }
+
+    /**
+     * One shop slice of an order, only when it belongs to the given business.
+     *
+     * @param Businesses $business The seller asking.
+     * @param int $shopId OrderShop id from the path.
+     * @return OrderShop|null The slice with items, order and courier history, or null
+     *         when no slice with that id belongs to the business.
+     */
+    public function findForBusiness(Businesses $business, int $shopId): ?OrderShop
+    {
+        return OrderShop::query()
+            ->whereKey($shopId)
+            ->where('business_id', $business->id)
+            ->with(['items', 'order', 'courierHistories'])
+            ->first();
+    }
+
+    /**
+     * Move one shop slice to the next fulfilment stage. Packing moves a paid order
+     * into processing; delivering the last slice completes the order, pays each
+     * business its share from escrow and queues the invoice PDF.
+     *
+     * @param OrderShop $shop The slice to advance (as returned by findForBusiness).
+     * @param OrderShopStatusEnum $target The stage requested; must be the next stage.
+     * @param User $staff The staff member performing the step, recorded on courier movements.
+     * @return array{status: OrderShopAdvanceResultEnum, shop?: OrderShop}
+     *         Ok with the refreshed slice, or InvalidTransition when the slice is not one
+     *         step before $target or the order was already cancelled or refunded.
+     * @throws \Illuminate\Database\QueryException When a write fails; the whole
+     *         transaction rolls back and no payout is made.
+     */
+    public function advanceShop(OrderShop $shop, OrderShopStatusEnum $target, User $staff): array
+    {
+        return DB::transaction(function () use ($shop, $target, $staff): array {
+            $locked = OrderShop::query()->whereKey($shop->id)->lockForUpdate()->firstOrFail();
+            $order = Order::query()->whereKey($locked->order_id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status->next() !== $target || in_array($order->status, [OrderStatusEnum::Cancelled, OrderStatusEnum::Refunded], true)) {
+                return ['status' => OrderShopAdvanceResultEnum::InvalidTransition];
+            }
+
+            $locked->update([
+                'status' => $target,
+                $this->stageTimestamp($target) => now(),
+            ]);
+
+            if ($target === OrderShopStatusEnum::Packed && $order->status === OrderStatusEnum::Paid) {
+                $order->update(['status' => OrderStatusEnum::Processing]);
+            }
+
+            if (in_array($target, [OrderShopStatusEnum::Shipped, OrderShopStatusEnum::Delivered], true)) {
+                $this->recordCourierMovement($locked, $staff, $target, $order);
+            }
+
+            if ($target === OrderShopStatusEnum::Delivered && $this->everyShopDelivered($order)) {
+                $this->completeOrder($order);
+            }
+
+            return [
+                'status' => OrderShopAdvanceResultEnum::Ok,
+                'shop' => $locked->refresh()->load(['items', 'courierHistories']),
+            ];
+        });
+    }
+
+    /**
+     * Column that records when a stage was reached.
+     *
+     * @param OrderShopStatusEnum $stage The stage being entered.
+     * @return string Timestamp column name on order_shops.
+     */
+    private function stageTimestamp(OrderShopStatusEnum $stage): string
+    {
+        return match ($stage) {
+            OrderShopStatusEnum::Packed => 'packed_at',
+            OrderShopStatusEnum::Shipped => 'shipped_at',
+            OrderShopStatusEnum::Delivered => 'delivered_at',
+            OrderShopStatusEnum::Pending => 'created_at',
+        };
+    }
+
+    /**
+     * Whether every shop slice of the order has been delivered.
+     *
+     * @param Order $order The order whose slices are checked.
+     * @return bool True when no slice is still on its way.
+     */
+    private function everyShopDelivered(Order $order): bool
+    {
+        return ! $order->shops()
+            ->where('status', '!=', OrderShopStatusEnum::Delivered)
+            ->exists();
+    }
+
+    /**
+     * Append a courier movement for a shipped or delivered slice. Coordinates
+     * are the pickup point when shipping and the buyer's address when delivering.
+     *
+     * @param OrderShop $shop The slice that moved.
+     * @param User $staff Staff member recorded as the handler.
+     * @param OrderShopStatusEnum $stage Shipped or Delivered.
+     * @param Order $order Order the slice belongs to, for the buyer's coordinates.
+     * @return void
+     */
+    private function recordCourierMovement(OrderShop $shop, User $staff, OrderShopStatusEnum $stage, Order $order): void
+    {
+        $point = $stage === OrderShopStatusEnum::Shipped
+            ? $shop->business_location
+            : $order->address_snapshot;
+
+        CourierHistory::create([
+            'order_shop_id' => $shop->id,
+            'staff_name' => $staff->name,
+            'status' => $stage === OrderShopStatusEnum::Shipped
+                ? CourierHistoryStatusEnum::PickedUp
+                : CourierHistoryStatusEnum::Delivered,
+            'latitude' => (float) ($point['latitude'] ?? 0),
+            'longitude' => (float) ($point['longitude'] ?? 0),
+        ]);
+    }
+
+    /**
+     * Mark the order completed, pay every business its share from escrow and
+     * queue the invoice. Runs inside the caller's transaction.
+     *
+     * @param Order $order The order whose last slice was just delivered.
+     * @return void
+     */
+    private function completeOrder(Order $order): void
+    {
+        $order->update([
+            'status' => OrderStatusEnum::Completed,
+            'completed_at' => now(),
+        ]);
+
+        $escrow = $this->wallets->escrowWallet();
+
+        foreach ($order->shops()->with(['items', 'business'])->get() as $shop) {
+            $payout = $this->shopPayout($shop);
+
+            if ($payout <= 0 || $shop->business === null) {
+                continue;
+            }
+
+            $this->wallets->settle(
+                $escrow,
+                $this->wallets->ensureBusinessWallet($shop->business),
+                $payout,
+                $order,
+                ['order_number' => $order->number, 'business_id' => $shop->business_id],
+            );
+        }
+
+        GenerateOrderInvoiceJob::dispatch($order->id)->afterCommit();
+    }
+
+    /**
+     * What one business earns from its slice: goods subtotal less the discounts
+     * applied to that shop. Shipping and platform-wide discounts stay with the platform.
+     *
+     * @param OrderShop $shop Slice with items loaded.
+     * @return float Payout rounded to two decimals; 0 when discounts exceed the goods.
+     */
+    private function shopPayout(OrderShop $shop): float
+    {
+        $goods = $shop->items->sum(fn (OrderItem $item): float => (float) $item->subtotal);
+        $discounts = collect($shop->shipping_breakdown['discounts'] ?? [])
+            ->sum(fn (array $row): float => (float) ($row['amount'] ?? 0));
+
+        return round(max(0, $goods - $discounts), 2);
     }
 
     /**

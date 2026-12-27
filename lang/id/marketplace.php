@@ -2,6 +2,22 @@
 
 return [
     'failed' => 'Aksi gagal. Silakan coba lagi.',
+    'search' => [
+        'results' => 'Hasil pencarian berhasil diambil.',
+    ],
+    'fulfilment' => [
+        'listed' => 'Bagian pesanan berhasil diambil.',
+        'detail' => 'Bagian pesanan berhasil diambil.',
+        'updated' => 'Bagian pesanan berpindah ke tahap baru.',
+        'not_found' => 'Bagian pesanan tidak ditemukan untuk bisnis ini.',
+        'invalid_transition' => 'Bagian pesanan ini belum bisa berpindah ke tahap tersebut.',
+    ],
+    'payment_methods' => [
+        'listed' => 'Metode pembayaran berhasil diambil.',
+        'created' => 'Metode pembayaran berhasil dibuat.',
+        'updated' => 'Metode pembayaran berhasil diperbarui.',
+        'not_found' => 'Metode pembayaran tidak ditemukan.',
+    ],
     'browse' => [
         'categories' => 'Kategori berhasil diambil.',
         'products' => 'Produk berhasil diambil.',
