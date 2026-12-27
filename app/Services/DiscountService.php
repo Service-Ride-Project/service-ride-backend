@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\DiscountTypeEnum;
 use App\Models\Businesses;
 use App\Models\Discount;
+use App\Support\LikePattern;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
@@ -210,6 +211,6 @@ class DiscountService
             return null;
         }
 
-        return '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+        return LikePattern::contains($search);
     }
 }

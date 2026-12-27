@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use App\Support\LikePattern;
 use InvalidArgumentException;
 
 /**
@@ -294,7 +295,7 @@ class ProductService
             return null;
         }
 
-        return '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+        return LikePattern::contains($search);
     }
 
     /**
