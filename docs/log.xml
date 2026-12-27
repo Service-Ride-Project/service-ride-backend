@@ -1150,5 +1150,21 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T04:30:00+07:00" author="assistant" task="change the commit authorship split to 3 of 5 credited to Claude and 2 to the owner">
+        <summary>
+            The attribution rule in AGENTS.md now credits Claude on 3 of every 5 commits (at random positions) and the
+            owner alone on 2 of 5, replacing the earlier 1-in-5 credit. The owner remains the committer on every commit and
+            no Co-authored-by trailer is used. Earlier commits were not rewritten.
+        </summary>
+        <files>
+            <file path="AGENTS.md" change="modified">Attribution bullet rewritten for the 3-of-5 split and the window check.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the commit authorship split and on development as the single integration branch.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            Rule text read back after the edit. xmllint --noout docs/*.xml passed. No code changed, so no tests were run.
+        </verification>
+    </entry>
+
 </log>
 
