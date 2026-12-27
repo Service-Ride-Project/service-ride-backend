@@ -8,7 +8,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
- * Response payload of a successful verify_email token consumption.
+ * Response payload of a successful email verification by one-time code.
  *
  * @property array{profile: string, access?: array{business: Businesses, role: EmployeeBusinessEnum}|null} $resource
  */

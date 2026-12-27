@@ -1,23 +1,19 @@
 <?php
 
 return [
-    'verify_email' => [
-        'subject' => 'Verify your email address',
-        'heading' => 'Verify your Service Ride sign-up',
-        'intro' => 'We have received a sign-up attempt for Service Ride. Please confirm your email address by pressing the button below.',
-        'action' => 'Verify email address',
-    ],
-    'forgot_password' => [
-        'subject' => 'Reset your password',
-        'heading' => 'Reset your Service Ride password',
-        'intro' => 'We have received a password reset request. Press the button below to choose a new password.',
-        'action' => 'Reset password',
-    ],
-    'change_email' => [
-        'subject' => 'Confirm your new email address',
-        'heading' => 'Confirm your new Service Ride email',
-        'intro' => 'We have received a request to change your account email address. Press the button below to confirm the change.',
-        'action' => 'Confirm new email',
+    'otp' => [
+        'verify_email' => [
+            'subject' => 'Your Service Ride verification code',
+            'heading' => 'Verify your email address',
+            'intro' => 'Enter the code below in the Service Ride app to verify your email address.',
+        ],
+        'password_reset' => [
+            'subject' => 'Your Service Ride password reset code',
+            'heading' => 'Reset your Service Ride password',
+            'intro' => 'We received a request to reset your password. Enter the code below in the Service Ride app to continue.',
+        ],
+        'code_label' => 'Your one-time code',
+        'disclaimer' => 'If you did not request this, you can ignore this email. The code expires in :minutes minutes and can only be used once.',
     ],
     'business_welcome' => [
         'subject' => 'Your business is registered on Service Ride',
@@ -29,7 +25,6 @@ return [
         'closing' => 'Please complete the permit verification as soon as possible to keep your business active on Service Ride.',
     ],
     'greeting' => 'Hi :name,',
-    'disclaimer' => 'If you did not request this but received this email, please disregard it. The link will remain active for :minutes minutes and can only be used once.',
     'tagline' => 'Service Ride, an effortless service solution with all the features you need.',
     'copyright' => '© :year Service Ride. All rights reserved.',
 ];

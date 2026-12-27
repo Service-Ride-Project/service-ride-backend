@@ -115,7 +115,7 @@ class BusinessService
     /**
      * Finds a business by its public slug.
      *
-     * @param string $slug Slug path segment, e.g. from /business/{slug}/login.
+     * @param string $slug Slug path segment, e.g. from /business/{slug}.
      * @return \App\Models\Businesses|null The business, or null when the slug
      *         belongs to no (non-soft-deleted) business.
      */
@@ -156,6 +156,25 @@ class BusinessService
             ->where('user_id', $user->id)
             ->where('businesses_id', $business->id)
             ->first();
+    }
+
+    /**
+     * Lists every business an account is a member of, with the business loaded.
+     *
+     * Links whose business was soft-deleted are skipped, so each entry always
+     * has a usable business.
+     *
+     * @param User $user The account whose memberships are listed.
+     * @return Collection<int, EmployeeBusiness> One link per membership; empty
+     *         when the account belongs to no existing business.
+     */
+    public function memberships(User $user): Collection
+    {
+        return EmployeeBusiness::query()
+            ->with('businesses')
+            ->where('user_id', $user->id)
+            ->whereHas('businesses')
+            ->get();
     }
 
 

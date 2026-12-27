@@ -5,10 +5,10 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-class ForgotPasswordResetRequest extends FormRequest
+class PasswordResetRequest extends FormRequest
 {
     /**
-     * Public magic-link endpoint: the reset token is the credential.
+     * Public endpoint: the emailed code is the credential.
      */
     public function authorize(): bool
     {
@@ -21,9 +21,10 @@ class ForgotPasswordResetRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'token' => 'required|string|size:36',
+            'email' => 'required|string|email|max:255',
+            'otp' => 'required|string|digits:6',
             'password' => 'required|string|min:8|confirmed',
-            'password_confirmation' => 'required|string|min:8|same:password',
+            'password_confirmation' => 'required|string|min:8',
         ];
     }
 }

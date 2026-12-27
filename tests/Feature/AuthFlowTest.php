@@ -5,22 +5,21 @@ namespace Tests\Feature;
 use App\Enums\EmployeeBusinessEnum;
 use App\Enums\UserAccountRoleEnum;
 use App\Enums\UserStatusEnum;
-use App\Enums\VerificationCodeForEnum;
-use App\Jobs\SendVerificationCodeJob;
+use App\Enums\OtpPurposeEnum;
+use App\Jobs\SendOtpJob;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\User;
-use App\Models\VerificationCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
 use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
 
 /**
- * Covers the four public auth endpoints (register, user login, business
- * login, forgot-password) plus their 5-per-minute rate limit, on sqlite
- * in-memory.
+ * Covers the public auth endpoints (register, user login, business login,
+ * forgot-password), logout and their 5-per-minute rate limit, on sqlite
+ * in-memory. Email verification and password reset codes are covered by
+ * VerificationFlowTest.
  */
 class AuthFlowTest extends TestCase
 {
@@ -63,7 +62,7 @@ class AuthFlowTest extends TestCase
         return $user;
     }
 
-    public function test_register_creates_unverified_account_and_queues_verify_link(): void
+    public function test_register_creates_unverified_account_and_queues_verification_code(): void
     {
         Queue::fake();
 
@@ -78,8 +77,8 @@ class AuthFlowTest extends TestCase
         $user = User::where('email', 'rovino@example.test')->firstOrFail();
         $this->assertNull($user->email_verified_at);
         $this->assertSame(UserAccountRoleEnum::User, $user->role);
-        Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) use ($user) {
-            return $job->for === VerificationCodeForEnum::VERIFY_MAIL && $job->user->is($user);
+        Queue::assertPushed(SendOtpJob::class, function (SendOtpJob $job) use ($user) {
+            return $job->purpose === OtpPurposeEnum::VerifyEmail && $job->user->is($user);
         });
     }
 
@@ -124,11 +123,12 @@ class AuthFlowTest extends TestCase
             'businesses_id' => $business->id,
             'role' => EmployeeBusinessEnum::Owner,
         ]);
-        $this->postJson("/api/business/{$business->slug}/login", ['email' => $user->email, 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => $user->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.not_verified_email', true)
             ->assertJsonPath('data.user.role', 'business')
-            ->assertJsonPath('data.business.role', 'owner');
+            ->assertJsonPath('data.businesses.0.slug', $business->slug)
+            ->assertJsonPath('data.businesses.0.role', 'owner');
     }
 
     public function test_user_login_rejections(): void
@@ -149,11 +149,12 @@ class AuthFlowTest extends TestCase
         $business = $this->business();
         $businessUser = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
         $this->postJson('/api/login', ['email' => $businessUser->email, 'password' => 'password'])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.login.use_business_login'));
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.businesses.0.slug', $business->slug);
     }
 
-    public function test_business_login_scopes_token_to_membership(): void
+    public function test_login_lists_business_memberships_for_every_account(): void
     {
         $business = $this->business();
         $other = $this->business();
@@ -161,28 +162,46 @@ class AuthFlowTest extends TestCase
         $mechanic = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Mechanic);
         $stranger = $this->verifiedBusinessUser($other, EmployeeBusinessEnum::Operations);
 
-        $this->postJson("/api/business/{$business->slug}/login", ['email' => $owner->email, 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => $owner->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.business.slug', $business->slug)
-            ->assertJsonPath('data.business.role', 'owner')
-            ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'user', 'business']]);
+            ->assertJsonPath('data.businesses.0.slug', $business->slug)
+            ->assertJsonPath('data.businesses.0.role', 'owner')
+            ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'not_verified_email', 'user', 'businesses']]);
 
-        $this->postJson("/api/business/{$business->slug}/login", ['email' => $mechanic->email, 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => $mechanic->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.business.role', 'mechanic');
+            ->assertJsonPath('data.businesses.0.role', 'mechanic');
 
-        $this->postJson("/api/business/{$business->slug}/login", ['email' => $stranger->email, 'password' => 'password'])
-            ->assertStatus(403)
-            ->assertJsonPath('message', __('auth.login.not_member'));
+        $this->postJson('/api/login', ['email' => $stranger->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.businesses.0.slug', $other->slug)
+            ->assertJsonPath('data.businesses.0.role', 'operations');
 
         $plain = User::factory()->create();
-        $this->postJson("/api/business/{$business->slug}/login", ['email' => $plain->email, 'password' => 'password'])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.login.not_business_account'));
+        $this->postJson('/api/login', ['email' => $plain->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonCount(0, 'data.businesses');
+    }
 
-        $this->postJson('/api/business/no-such-slug/login', ['email' => $owner->email, 'password' => 'password'])
-            ->assertStatus(404)
-            ->assertJsonPath('message', __('auth.login.unknown_business'));
+    public function test_login_token_does_not_grant_business_routes_without_membership(): void
+    {
+        $business = $this->business();
+        $other = $this->business();
+        $owner = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
+
+        $token = $this->postJson('/api/login', ['email' => $owner->email, 'password' => 'password'])
+            ->json('data.access_token');
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])
+            ->getJson("/api/business/{$business->slug}/products")
+            ->assertStatus(200);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders(['Authorization' => 'Bearer '.$token])
+            ->getJson("/api/business/{$other->slug}/products")
+            ->assertStatus(403)
+            ->assertJsonPath('message', __('business.access.not_member'));
     }
 
     public function test_forgot_password_never_reveals_registration_state(): void
@@ -198,9 +217,9 @@ class AuthFlowTest extends TestCase
             ->assertStatus(200);
         $this->assertSame($known->json('message'), $unknown->json('message'));
 
-        Queue::assertPushed(SendVerificationCodeJob::class, 1);
-        Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) use ($user) {
-            return $job->for === VerificationCodeForEnum::FORGOT_PASSWORD && $job->user->is($user);
+        Queue::assertPushed(SendOtpJob::class, 1);
+        Queue::assertPushed(SendOtpJob::class, function (SendOtpJob $job) use ($user) {
+            return $job->purpose === OtpPurposeEnum::PasswordReset && $job->user->is($user);
         });
     }
 
@@ -239,40 +258,5 @@ class AuthFlowTest extends TestCase
             ->getJson('/api/user')
             ->assertStatus(200)
             ->assertJsonPath('id', $user->id);
-    }
-
-    public function test_resend_verification_email_reissues_and_invalidates_pending_links(): void
-    {
-        Queue::fake();
-        $user = User::factory()->unverified()->create();
-        $token = $user->createToken('api')->accessToken;
-        $auth = ['Authorization' => 'Bearer ' . $token];
-
-        $old = new VerificationCode();
-        $old->user()->associate($user);
-        $old->uuid = (string) Str::uuid7();
-        $old->for = VerificationCodeForEnum::VERIFY_MAIL->value;
-        $old->expires_at = now()->addDay();
-        $old->save();
-
-        $this->withHeaders($auth)->postJson('/api/verify/email/resend')
-            ->assertStatus(200)
-            ->assertJsonPath('message', __('auth.verification.resent'));
-
-        $this->assertTrue((bool) $old->refresh()->used);
-        Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) use ($user) {
-            return $job->for === VerificationCodeForEnum::VERIFY_MAIL && $job->user->is($user);
-        });
-    }
-
-    public function test_resend_verification_email_requires_auth_and_verified_guard(): void
-    {
-        $this->postJson('/api/verify/email/resend')->assertStatus(401);
-
-        $verified = User::factory()->create();
-        $this->withToken($verified->createToken('api')->accessToken)
-            ->postJson('/api/verify/email/resend')
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.verification.already_verified'));
     }
 }

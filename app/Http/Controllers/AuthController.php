@@ -3,14 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserAccountRoleEnum;
-use App\Enums\VerificationCodeForEnum;
+use App\Enums\OtpPurposeEnum;
 use App\Http\Requests\AuthLoginRequest;
 use App\Http\Requests\AuthRegisterUserRequest;
-use App\Http\Requests\ForgotPasswordRequest;
 use App\Http\Resources\LoginResource;
-use App\Jobs\SendVerificationCodeJob;
+use App\Jobs\SendOtpJob;
+use App\Services\BusinessService;
 use App\Services\UserService;
-use App\Services\VerificationCodeService;
 use App\Services\WalletService;
 use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +30,7 @@ class AuthController extends Controller
      * Register an individual user account.
      *
      * Persists the account together with its personal wallet in one
-     * transaction, then queues a verify_email magic-link email. The account
+     * transaction, then queues a verification code email. The account
      * may already log in before verifying; the login response then carries
      * not_verified_email = true so the client can route the user to the
      * resend-verification screen.
@@ -65,7 +64,7 @@ class AuthController extends Controller
             ], Response::HTTP_INTERNAL_SERVER_ERROR);
         }
 
-        SendVerificationCodeJob::dispatch($user, VerificationCodeForEnum::VERIFY_MAIL);
+        SendOtpJob::dispatch($user, OtpPurposeEnum::VerifyEmail);
 
         return response()->json([
             'message' => __('auth.register.success'),
@@ -76,28 +75,30 @@ class AuthController extends Controller
     }
 
     /**
-     * Log in an individual (non-business) user and issue a Passport token.
+     * Log in any account kind with email and password and issue a Passport token.
      *
-     * Business accounts are rejected here; they authenticate through their
-     * per-business endpoint instead, keeping the two session types separate.
-     * Unverified-email accounts log in successfully but receive
-     * not_verified_email = true; only Blocked accounts are refused.
+     * The same endpoint serves individual, business and Service Ride staff
+     * accounts. Business access is not bound to the token: business routes
+     * check the membership of the business in their own URL on every request,
+     * and the response lists the memberships so the client can pick one.
+     * Unverified accounts log in and receive not_verified_email = true; only
+     * blocked accounts are refused.
      *
      * @param AuthLoginRequest $request Email + plain-text password pair.
      * @param UserService $users Credential verification and login gating.
+     * @param BusinessService $businessService Lists the account's business memberships.
      * @return JsonResponse 200 with data.access_token (RS256 JWT, 15-day
      *         expiry), token_type Bearer, expires_in seconds,
-     *         data.not_verified_email (true when the email still needs
-     *         verification) and data.user {id, name, email, role}; 401 on any
-     *         credential mismatch (message identical for unknown email and
-     *         wrong password); 403 when the account is blocked; 422 when the
-     *         account is not a regular user and must use its own login
-     *         endpoint (per-business or super admin); 429 when rate limited.
+     *         data.not_verified_email, data.user {id, name, email, role} and
+     *         data.businesses (empty unless the account is a member of a
+     *         business); 401 on any credential mismatch (message identical for
+     *         unknown email and wrong password); 403 when the account is
+     *         blocked; 422 when the input is invalid; 429 when rate limited.
      */
-    #[OpenApiResponse(200, 'Bearer token issued. Check data.not_verified_email to choose the landing screen.', type: 'array{message: string, data: LoginResource}')]
+    #[OpenApiResponse(200, 'Bearer token issued. Check data.not_verified_email to choose the landing screen, data.user.role to choose the surface, and data.businesses for the business memberships.', type: 'array{message: string, data: LoginResource}')]
     #[OpenApiResponse(401, 'Unknown email or wrong password; the message is identical for both cases.')]
     #[OpenApiResponse(403, 'The account is blocked.')]
-    public function loginUser(AuthLoginRequest $request, UserService $users): JsonResponse
+    public function login(AuthLoginRequest $request, UserService $users, BusinessService $businessService): JsonResponse
     {
         $user = $users->verifyCredentials($request->input('email'), $request->input('password'));
         if ($user === null) {
@@ -113,18 +114,6 @@ class AuthController extends Controller
             ], Response::HTTP_FORBIDDEN);
         }
 
-        if ($user->role === UserAccountRoleEnum::Business) {
-            return response()->json([
-                'message' => __('auth.login.use_business_login'),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        if ($user->role === UserAccountRoleEnum::SuperAdmin) {
-            return response()->json([
-                'message' => __('auth.login.use_super_admin_login'),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
         $token = $user->createToken('api');
 
         return response()->json([
@@ -133,33 +122,8 @@ class AuthController extends Controller
                 'token' => $token,
                 'user' => $user,
                 'not_verified_email' => $gate === 'unverified',
+                'memberships' => $businessService->memberships($user),
             ])->resolve($request),
-        ], Response::HTTP_OK);
-    }
-
-    /**
-     * Request a password-reset magic link for any account type.
-     *
-     * The response is identical whether or not the email is registered, so
-     * this endpoint cannot be used to enumerate accounts.
-     *
-     * @param ForgotPasswordRequest $request A syntactically valid email.
-     * @param UserService $users Account lookup.
-     * @return JsonResponse Always 200 with the same neutral message; a
-     *         forgot_password link (60-minute expiry) is emailed only when
-     *         the address exists; 422 on input validation; 429 rate limited.
-     */
-    #[OpenApiResponse(200, 'Always returned with the same body; the reset link is emailed only when the address is registered, so accounts cannot be enumerated.')]
-    public function forgotPassword(ForgotPasswordRequest $request, UserService $users): JsonResponse
-    {
-        $user = $users->findByEmail($request->input('email'));
-
-        if ($user !== null) {
-            SendVerificationCodeJob::dispatch($user, VerificationCodeForEnum::FORGOT_PASSWORD);
-        }
-
-        return response()->json([
-            'message' => __('auth.forgot_password.sent'),
         ], Response::HTTP_OK);
     }
 
@@ -184,49 +148,6 @@ class AuthController extends Controller
 
         return response()->json([
             'message' => __('auth.logout.success'),
-        ], Response::HTTP_OK);
-    }
-
-    /**
-     * Send a fresh verify_email magic link to the signed-in account.
-     *
-     * For accounts stuck on the resend-verification screen (lost or expired
-     * link): every pending verify_email link is invalidated first, so only
-     * the newest email works.
-     *
-     * @param Request $request Authenticated via the passport guard.
-     * @param VerificationCodeService $verificationCodes Pending-link invalidation.
-     * @return JsonResponse 200 with a sent confirmation when a new link was
-     *         queued; 422 when the email is already verified; 401 without a
-     *         valid token; 429 when rate limited; 500 generic message when
-     *         invalidation or queueing fails (no new link sent).
-     */
-    #[OpenApiResponse(200, 'A fresh verification link was emailed; every older pending link for this account is now invalid.')]
-    #[OpenApiResponse(422, 'The email address on this account is already verified.')]
-    #[OpenApiResponse(500, 'Server error; no new link was sent. Safe to retry.')]
-    public function resendVerificationEmail(Request $request, VerificationCodeService $verificationCodes): JsonResponse
-    {
-        $user = $request->user();
-
-        if ($user->email_verified_at !== null) {
-            return response()->json([
-                'message' => __('auth.verification.already_verified'),
-            ], Response::HTTP_UNPROCESSABLE_ENTITY);
-        }
-
-        try {
-            $verificationCodes->invalidatePending($user, VerificationCodeForEnum::VERIFY_MAIL);
-            SendVerificationCodeJob::dispatch($user, VerificationCodeForEnum::VERIFY_MAIL);
-        } catch (Throwable $e) {
-            report($e);
-
-            return response()->json([
-                'message' => __('auth.verification.failed'),
-            ], Response::HTTP_INTERNAL_SERVER_ERROR);
-        }
-
-        return response()->json([
-            'message' => __('auth.verification.resent'),
         ], Response::HTTP_OK);
     }
 }

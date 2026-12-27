@@ -3,44 +3,55 @@
 namespace Tests\Feature;
 
 use App\Enums\EmployeeBusinessEnum;
+use App\Enums\OtpPurposeEnum;
 use App\Enums\UserAccountRoleEnum;
 use App\Enums\UserStatusEnum;
-use App\Enums\VerificationCodeForEnum;
 use App\Jobs\SendBusinessWelcomeJob;
-use App\Jobs\SendVerificationCodeJob;
+use App\Jobs\SendOtpJob;
+use App\Mail\OtpMail;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
+use App\Models\OtpCode;
 use App\Models\User;
-use App\Models\VerificationCode;
+use App\Services\OtpService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
-use Illuminate\Support\Str;
+use Laravel\Passport\ClientRepository;
 use Tests\TestCase;
 
 /**
- * Covers the magic-link verification endpoints end to end against the
- * sqlite in-memory test database.
+ * Covers the one-time-code email verification and password reset endpoints,
+ * the account.verified feature gate and the business owner welcome trigger,
+ * on the sqlite in-memory test database.
  */
 class VerificationFlowTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function issueCode(
-        User $user,
-        VerificationCodeForEnum $for,
-        bool $expired = false,
-        ?string $payload = null,
-    ): VerificationCode {
-        $code = new VerificationCode();
-        $code->user()->associate($user);
-        $code->uuid = (string) Str::uuid7();
-        $code->for = $for->value;
-        $code->payload = $payload;
-        $code->expires_at = $expired ? now()->subMinute() : now()->addDay();
-        $code->save();
+    protected function setUp(): void
+    {
+        parent::setUp();
 
-        return $code;
+        // createToken() requires a personal access grant client to exist.
+        $this->assertNotNull(app(ClientRepository::class)->createPersonalAccessGrantClient('Test Personal Access Client'));
+    }
+
+    private function issueOtp(
+        User $user,
+        OtpPurposeEnum $purpose,
+        string $code = '123456',
+        bool $expired = false,
+    ): OtpCode {
+        return OtpCode::create([
+            'user_id' => $user->id,
+            'purpose' => $purpose,
+            'code_hash' => Hash::make($code),
+            'attempts' => 0,
+            'expires_at' => $expired ? now()->subMinute() : now()->addMinutes(10),
+            'used' => false,
+        ]);
     }
 
     private function pendingUser(array $attributes = []): User
@@ -50,44 +61,15 @@ class VerificationFlowTest extends TestCase
         );
     }
 
-    public function test_individual_email_verification_success(): void
+    private function bearer(User $user): array
     {
-        $user = $this->pendingUser();
-        $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
-
-        $response = $this->postJson('/api/verify/email', ['token' => $code->uuid]);
-
-        $response->assertStatus(200)
-            ->assertJsonPath('data.profile', 'individual')
-            ->assertJsonPath('data.business', null);
-        $user->refresh();
-        $this->assertNotNull($user->email_verified_at);
-        $this->assertSame(UserStatusEnum::Verified->value, (int) $user->status);
-        $this->assertTrue($code->refresh()->used);
+        return ['Authorization' => 'Bearer ' . $user->createToken('api')->accessToken];
     }
 
-    public function test_expired_and_reused_tokens_are_rejected(): void
+    private function business(string $slug = 'bengkit-ab12cd34ef'): Businesses
     {
-        $user = $this->pendingUser();
-
-        $expired = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL, expired: true);
-        $this->postJson('/api/verify/email', ['token' => $expired->uuid])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.verification.expired_token'));
-
-        $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
-        $this->postJson('/api/verify/email', ['token' => $code->uuid])->assertStatus(200);
-        $this->postJson('/api/verify/email', ['token' => $code->uuid])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.verification.used_token'));
-    }
-
-    public function test_business_owner_verification_queues_welcome_email(): void
-    {
-        Queue::fake();
-        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
-        $business = Businesses::create([
-            'slug' => 'bengkit-ab12cd34ef',
+        return Businesses::create([
+            'slug' => $slug,
             'name' => 'Bengkit',
             'province_id' => 1,
             'city_id' => 2,
@@ -96,14 +78,130 @@ class VerificationFlowTest extends TestCase
             'longitude' => 107.6,
             'postal_code' => '40115',
         ]);
+    }
+
+    public function test_email_verification_code_marks_account_verified(): void
+    {
+        $user = $this->pendingUser();
+        $otp = $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
+
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.profile', 'individual')
+            ->assertJsonPath('data.business', null);
+
+        $user->refresh();
+        $this->assertNotNull($user->email_verified_at);
+        $this->assertSame(UserStatusEnum::Verified->value, (int) $user->status);
+        $this->assertTrue($otp->refresh()->used);
+    }
+
+    public function test_wrong_and_expired_codes_are_rejected_without_verifying(): void
+    {
+        $user = $this->pendingUser();
+        $this->issueOtp($user, OtpPurposeEnum::VerifyEmail, '123456', expired: true);
+
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('auth.otp.invalid'));
+
+        $this->assertNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_code_locks_after_five_wrong_attempts(): void
+    {
+        $user = $this->pendingUser();
+        $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
+        $auth = $this->bearer($user);
+
+        for ($attempt = 1; $attempt <= 5; $attempt++) {
+            $this->app['auth']->forgetGuards();
+            $this->withHeaders($auth)
+                ->postJson('/api/email/verification/confirm', ['otp' => '000000'])
+                ->assertStatus(422)
+                ->assertJsonPath('message', __('auth.otp.invalid'));
+        }
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeaders($auth)
+            ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('auth.otp.exhausted'));
+
+        $this->assertNull($user->refresh()->email_verified_at);
+    }
+
+    public function test_send_replaces_the_previous_code_and_mails_the_new_one(): void
+    {
+        Mail::fake();
+        $user = $this->pendingUser();
+        $old = $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
+
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/send')
+            ->assertStatus(200)
+            ->assertJsonPath('message', __('auth.verification.code_sent'));
+
+        // Run the queued job inline to check what is delivered.
+        (new SendOtpJob($user, OtpPurposeEnum::VerifyEmail))->handle(app(OtpService::class));
+
+        $this->assertTrue($old->refresh()->used);
+        $this->assertSame(1, OtpCode::query()->where('user_id', $user->id)->where('used', false)->count());
+        Mail::assertSent(OtpMail::class, function (OtpMail $mail) use ($user) {
+            return $mail->hasTo($user->email)
+                && $mail->purpose === OtpPurposeEnum::VerifyEmail
+                && preg_match('/^\d{6}$/', $mail->code) === 1;
+        });
+    }
+
+    public function test_send_is_refused_for_an_already_verified_account(): void
+    {
+        $user = User::factory()->create();
+
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/send')
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('auth.verification.already_verified'));
+    }
+
+    public function test_unverified_and_blocked_accounts_are_gated_from_features(): void
+    {
+        $unverified = $this->pendingUser();
+        $this->withHeaders($this->bearer($unverified))
+            ->getJson('/api/payment-methods')
+            ->assertStatus(403)
+            ->assertJsonPath('message', __('auth.access.unverified'));
+
+        $this->app['auth']->forgetGuards();
+        $blocked = User::factory()->create(['status' => UserStatusEnum::Blocked->value]);
+        $this->withHeaders($this->bearer($blocked))
+            ->getJson('/api/payment-methods')
+            ->assertStatus(403)
+            ->assertJsonPath('message', __('auth.access.blocked'));
+
+        $this->app['auth']->forgetGuards();
+        $verified = User::factory()->create();
+        $this->withHeaders($this->bearer($verified))
+            ->getJson('/api/payment-methods')
+            ->assertStatus(200);
+    }
+
+    public function test_business_owner_verification_queues_welcome_email(): void
+    {
+        Queue::fake();
+        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
+        $business = $this->business();
         EmployeeBusiness::create([
             'user_id' => $user->id,
             'businesses_id' => $business->id,
             'role' => EmployeeBusinessEnum::Owner,
         ]);
-        $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
+        $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
 
-        $this->postJson('/api/verify/email', ['token' => $code->uuid])
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_owner')
             ->assertJsonPath('data.business.slug', 'bengkit-ab12cd34ef')
@@ -116,24 +214,16 @@ class VerificationFlowTest extends TestCase
     {
         Queue::fake();
         $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
-        $business = Businesses::create([
-            'slug' => 'bengkit-ab12cd34ef',
-            'name' => 'Bengkit',
-            'province_id' => 1,
-            'city_id' => 2,
-            'full_address' => 'Jl. Merdeka 1',
-            'latitude' => -6.9,
-            'longitude' => 107.6,
-            'postal_code' => '40115',
-        ]);
+        $business = $this->business();
         EmployeeBusiness::create([
             'user_id' => $user->id,
             'businesses_id' => $business->id,
             'role' => EmployeeBusinessEnum::Mechanic,
         ]);
-        $code = $this->issueCode($user, VerificationCodeForEnum::VERIFY_MAIL);
+        $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
 
-        $this->postJson('/api/verify/email', ['token' => $code->uuid])
+        $this->withHeaders($this->bearer($user))
+            ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_employee')
             ->assertJsonPath('data.business.role', 'mechanic');
@@ -141,44 +231,59 @@ class VerificationFlowTest extends TestCase
         Queue::assertNothingPushed();
     }
 
-    public function test_forgot_password_check_then_reset(): void
+    public function test_password_reset_code_is_checked_then_consumed_by_reset(): void
     {
         $user = User::factory()->create(['password' => 'password']);
-        $code = $this->issueCode($user, VerificationCodeForEnum::FORGOT_PASSWORD);
+        $otp = $this->issueOtp($user, OtpPurposeEnum::PasswordReset, '654321');
 
-        $this->postJson('/api/verify/check', ['token' => $code->uuid])
+        $this->postJson('/api/forgot-password/verify', ['email' => $user->email, 'otp' => '654321'])
             ->assertStatus(200)
-            ->assertJsonPath('data.for', 'forgot_password');
+            ->assertJsonPath('message', __('auth.password_reset.code_valid'));
+        $this->assertFalse($otp->refresh()->used, 'Verify must not consume the code.');
 
         $this->postJson('/api/forgot-password/reset', [
-            'token' => $code->uuid,
+            'email' => $user->email,
+            'otp' => '654321',
             'password' => 'rahasia-baru-123',
             'password_confirmation' => 'rahasia-baru-123',
-        ])->assertStatus(200);
+        ])->assertStatus(200)
+            ->assertJsonPath('message', __('auth.password_reset.success'));
 
         $this->assertTrue(Hash::check('rahasia-baru-123', $user->refresh()->password));
+        $this->assertTrue($otp->refresh()->used);
 
         $this->postJson('/api/forgot-password/reset', [
-            'token' => $code->uuid,
+            'email' => $user->email,
+            'otp' => '654321',
             'password' => 'rahasia-lain-456',
             'password_confirmation' => 'rahasia-lain-456',
-        ])->assertStatus(422);
+        ])->assertStatus(422)
+            ->assertJsonPath('message', __('auth.otp.invalid'));
     }
 
-    public function test_change_email_confirm_adopts_payload_address(): void
+    public function test_password_reset_with_wrong_code_leaves_password_unchanged(): void
     {
-        $user = User::factory()->create(['email' => 'old@example.test']);
-        $code = $this->issueCode($user, VerificationCodeForEnum::CHANGE_EMAIL, payload: 'new@example.test');
+        $user = User::factory()->create(['password' => 'password']);
+        $this->issueOtp($user, OtpPurposeEnum::PasswordReset, '654321');
 
-        $this->postJson('/api/change-email/confirm', ['token' => $code->uuid])
-            ->assertStatus(200)
-            ->assertJsonPath('data.email', 'new@example.test');
+        $this->postJson('/api/forgot-password/reset', [
+            'email' => $user->email,
+            'otp' => '111111',
+            'password' => 'rahasia-baru-123',
+            'password_confirmation' => 'rahasia-baru-123',
+        ])->assertStatus(422);
 
-        $this->assertSame('new@example.test', $user->refresh()->email);
-        $this->assertNotNull($user->email_verified_at);
+        $this->assertTrue(Hash::check('password', $user->refresh()->password));
     }
 
-    public function test_business_registration_queues_verification_link(): void
+    public function test_password_reset_code_check_for_unknown_email_is_refused_like_a_wrong_code(): void
+    {
+        $this->postJson('/api/forgot-password/verify', ['email' => 'ghost@example.test', 'otp' => '654321'])
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('auth.otp.invalid'));
+    }
+
+    public function test_business_registration_queues_verification_code(): void
     {
         Queue::fake();
 
@@ -199,9 +304,9 @@ class VerificationFlowTest extends TestCase
             ],
         ])->assertStatus(201);
 
-        Queue::assertPushed(SendVerificationCodeJob::class, function (SendVerificationCodeJob $job) {
-            return $job->for === VerificationCodeForEnum::VERIFY_MAIL;
+        Queue::assertPushed(SendOtpJob::class, function (SendOtpJob $job) {
+            return $job->purpose === OtpPurposeEnum::VerifyEmail
+                && $job->user->email === 'rovino@example.test';
         });
-        $this->assertSame(UserAccountRoleEnum::Business, User::where('email', 'rovino@example.test')->firstOrFail()->role);
     }
 }

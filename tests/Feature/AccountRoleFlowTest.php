@@ -36,16 +36,16 @@ class AccountRoleFlowTest extends TestCase
         ], $attributes));
     }
 
-    public function test_staff_login_returns_role_without_a_business_block(): void
+    public function test_staff_login_returns_role_with_no_memberships(): void
     {
-        // Staff credentials are accepted only by the staff endpoint, and the
-        // payload carries the account role so the client can switch surfaces.
+        // Staff sign in through the same endpoint; the payload carries the
+        // account role so the client can switch surfaces.
         $staff = $this->staff();
 
-        $this->postJson('/api/super-admin/login', ['email' => $staff->email, 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.user.role', 'super_admin')
-            ->assertJsonMissingPath('data.business')
+            ->assertJsonPath('data.businesses', [])
             ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'not_verified_email', 'user']]);
     }
 
@@ -54,7 +54,7 @@ class AccountRoleFlowTest extends TestCase
         // A staff session is a normal bearer token; personal wallet routes
         // still work because only business accounts lack a personal wallet.
         $staff = $this->staff();
-        $token = $this->postJson('/api/super-admin/login', ['email' => $staff->email, 'password' => 'password'])
+        $token = $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'password'])
             ->json('data.access_token');
 
         // Tests reuse the application; reset guards so each request
@@ -67,18 +67,13 @@ class AccountRoleFlowTest extends TestCase
             ->assertJsonPath('data.owner', 'user');
     }
 
-    public function test_each_login_endpoint_refuses_foreign_account_kinds(): void
+    public function test_login_reports_role_and_memberships_for_each_account_kind(): void
     {
-        // Wrong-door sign-ins are refused with 422 and a pointer message.
         $plain = User::factory()->create();
-        $this->postJson('/api/super-admin/login', ['email' => $plain->email, 'password' => 'password'])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.login.not_super_admin_account'));
-
-        $staff = $this->staff();
-        $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'password'])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.login.use_super_admin_login'));
+        $this->postJson('/api/login', ['email' => $plain->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'user')
+            ->assertJsonCount(0, 'data.businesses');
 
         $business = Businesses::create([
             'slug' => 'bengkit-roles',
@@ -96,9 +91,11 @@ class AccountRoleFlowTest extends TestCase
             'businesses_id' => $business->id,
             'role' => EmployeeBusinessEnum::Owner,
         ]);
-        $this->postJson('/api/super-admin/login', ['email' => $businessUser->email, 'password' => 'password'])
-            ->assertStatus(422)
-            ->assertJsonPath('message', __('auth.login.not_super_admin_account'));
+        $this->postJson('/api/login', ['email' => $businessUser->email, 'password' => 'password'])
+            ->assertStatus(200)
+            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.businesses.0.slug', 'bengkit-roles')
+            ->assertJsonPath('data.businesses.0.role', 'owner');
     }
 
     public function test_staff_login_rejects_bad_credentials_and_blocked_accounts(): void
@@ -107,14 +104,14 @@ class AccountRoleFlowTest extends TestCase
         // account is refused after the credentials pass.
         $staff = $this->staff();
 
-        $this->postJson('/api/super-admin/login', ['email' => $staff->email, 'password' => 'wrong-password'])
+        $this->postJson('/api/login', ['email' => $staff->email, 'password' => 'wrong-password'])
             ->assertStatus(401)
             ->assertJsonPath('message', __('auth.failed'));
-        $this->postJson('/api/super-admin/login', ['email' => 'ghost@example.test', 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => 'ghost@example.test', 'password' => 'password'])
             ->assertStatus(401);
 
         $blocked = $this->staff(['status' => UserStatusEnum::Blocked->value]);
-        $this->postJson('/api/super-admin/login', ['email' => $blocked->email, 'password' => 'password'])
+        $this->postJson('/api/login', ['email' => $blocked->email, 'password' => 'password'])
             ->assertStatus(403)
             ->assertJsonPath('message', __('auth.login.blocked'));
     }

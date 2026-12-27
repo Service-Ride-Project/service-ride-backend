@@ -2,18 +2,17 @@
 
 namespace App\Models;
 
+use App\Enums\OtpPurposeEnum;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class VerificationCode extends Model
+class OtpCode extends Model
 {
-    protected $table = 'verification_code';
+    protected $table = 'otp_codes';
 
-    protected $guarded = [
-        'id',
-        'created_at',
-        'updated_at',
-    ];
+    protected $guarded = ['id'];
+
+    protected $hidden = ['code_hash'];
 
     public function user(): BelongsTo
     {
@@ -23,8 +22,9 @@ class VerificationCode extends Model
     protected function casts(): array
     {
         return [
-            'uuid' => 'string',
-            'expires_at' => 'timestamp',
+            'purpose' => OtpPurposeEnum::class,
+            'attempts' => 'integer',
+            'expires_at' => 'datetime',
             'used' => 'boolean',
         ];
     }
