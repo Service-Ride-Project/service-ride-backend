@@ -12,6 +12,12 @@ return [
         'not_found' => 'Order slice not found for this business.',
         'invalid_transition' => 'This order slice cannot move to that stage yet.',
     ],
+    'payment_methods' => [
+        'listed' => 'Payment methods retrieved.',
+        'created' => 'Payment method created.',
+        'updated' => 'Payment method updated.',
+        'not_found' => 'Payment method not found.',
+    ],
     'browse' => [
         'categories' => 'Categories retrieved.',
         'products' => 'Products retrieved.',

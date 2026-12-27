@@ -14,6 +14,7 @@ use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\SuperAdminPaymentMethodController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\WalletController;
@@ -130,6 +131,15 @@ Route::middleware('auth:api')->group(function (): void {
         Route::get('/orders/{order}', [OrderController::class, 'show']);
         Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
     });
+
+    // Platform administration: super admin accounts only.
+    Route::prefix('super-admin')
+        ->middleware('account:super_admin')
+        ->group(function (): void {
+            Route::get('/payment-methods', [SuperAdminPaymentMethodController::class, 'index']);
+            Route::post('/payment-methods', [SuperAdminPaymentMethodController::class, 'store'])->middleware('throttle:10,1');
+            Route::patch('/payment-methods/{method}', [SuperAdminPaymentMethodController::class, 'update'])->middleware('throttle:10,1');
+        });
 
     Route::get('/user', function (Request $request) {
         return $request->user();

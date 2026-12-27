@@ -13,7 +13,7 @@ class PaymentMethodResource extends JsonResource
     /**
      * @param Request $request The incoming request.
      * @return array<string, mixed> Channel identity, direction support,
-     *         per-direction fee type/value and amount limits.
+     *         per-direction fee type/value, amount limits and the active flag.
      */
     public function toArray(Request $request): array
     {
@@ -31,6 +31,7 @@ class PaymentMethodResource extends JsonResource
             'max_topup' => $this->resource->max_topup,
             'min_withdrawal' => $this->resource->min_withdrawal,
             'max_withdrawal' => $this->resource->max_withdrawal,
+            'is_active' => (bool) $this->resource->is_active,
         ];
     }
 }

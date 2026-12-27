@@ -12,6 +12,12 @@ return [
         'not_found' => 'Bagian pesanan tidak ditemukan untuk bisnis ini.',
         'invalid_transition' => 'Bagian pesanan ini belum bisa berpindah ke tahap tersebut.',
     ],
+    'payment_methods' => [
+        'listed' => 'Metode pembayaran berhasil diambil.',
+        'created' => 'Metode pembayaran berhasil dibuat.',
+        'updated' => 'Metode pembayaran berhasil diperbarui.',
+        'not_found' => 'Metode pembayaran tidak ditemukan.',
+    ],
     'browse' => [
         'categories' => 'Kategori berhasil diambil.',
         'products' => 'Produk berhasil diambil.',
