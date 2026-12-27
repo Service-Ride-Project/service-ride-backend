@@ -727,4 +727,76 @@
         <verification>php artisan test: 35 passed / 305 assertions / 0 failed (the login and wallet tests assert the unchanged JSON, proving the new casts did not move the wire format); php artisan scramble:export still reports only the 5 expected warnings, all about the unreadable database schema and the two array-wrapping resources; spot-check of the regenerated document shows wallet_id, transaction id, payment-method id and business_id as integer, supports_topup and supports_withdrawal as boolean, not_verified_email as boolean, expires_in as integer, and logo/limits/meta as nullable; xmllint --noout passes on the remaining docs XML; docs/api.xml confirmed absent from docs/. NOT verified: nothing new — the MCP handoff was deliberately not configured this round.</verification>
     </entry>
 
+    <entry timestamp="2026-12-27T23:10:00+07:00" author="owner" task="add business catalog and marketplace APIs with account roles">
+        <summary>
+            Three delivered pieces from one owner request. First, the account model was corrected: the
+            users.is_business_account boolean became users.role, an int-backed UserAccountRoleEnum
+            (user, business, super_admin) cast on the model. Because no migration has ever run against a
+            live database, the original users migration was edited in place instead of layering a
+            conversion, per the owner's choice. Login is now three separate public endpoints, one per
+            account kind, each rejecting foreign kinds with 422 plus a pointer message, and every session
+            payload carries data.user.role so the app can adapt; business logins keep their business block
+            with the member role, and staff accounts get no business block. Internal accounts exist only
+            through a seeder that reads ADMIN_SEED_EMAIL / ADMIN_SEED_PASSWORD and refuses to create
+            anything when either is missing.
+            Second, the business catalog: CRUD for categories, products, product variants and discounts
+            under the per-slug prefix, each action with its FormRequest, resources, thin service and
+            response documentation. Two guards implement the requested access rule - business.staff admits
+            only OWNER or WAREHOUSE (gudang) members of the routed business with a 404 for unknown slugs
+            and 403 otherwise, while account.business gates the create routes so catalog rows can only ever
+            belong to a business account. Service Ride staff pass the role guard for moderation but are
+            refused on creates. EmployeeBusinessEnum cases were renamed to CamelCase the same day because
+            wire() snake-cases the case name, so the previous ALL-CAPS cases rendered as o_w_n_e_r; this is
+            the one consumer-visible token change (OWNER to owner).
+            Third, the marketplace flow for regular user accounts: public browse of categories, products,
+            product detail and couriers without credentials; a cart that merges identical lines and treats
+            variant stock as authoritative over the parent; an address book; and a checkout that runs in a
+            single transaction - stock re-read under row locks, per-shop courier pricing from a straight-line
+            Haversine distance with the sub-1kg and sub-1km components free independently, discount codes
+            checked against window, minimum and quota, payment moved from the buyer wallet into the platform
+            escrow wallet through a paired Success ledger row referencing the order, then the three-level
+            order snapshots, stock decrement, one discount use burned and the cart emptied. Orders start
+            paid; cancel refunds to the buyer, restocks every line and releases the discount use.
+            Settlement from escrow to business wallets and the payment-gateway confirmation path stay pending,
+            and PendingPayment remains unused until a gateway exists.
+        </summary>
+        <changes>
+            <change action="create" path="app/Enums/UserAccountRoleEnum.php, CartActionResultEnum.php, CheckoutResultEnum.php" reason="Account kinds as an int-backed column enum, plus result enums so the cart and checkout services return codes instead of validation errors or messages."/>
+            <change action="edit" path="app/Enums/EmployeeBusinessEnum.php" reason="Cases renamed to CamelCase so wire() yields owner/warehouse tokens, and a wire() helper added."/>
+            <change action="edit" path="app/Enums/DiscountTypeEnum.php, ProductStatusEnum.php, ProductConditionEnum.php" reason="fromWire() input helpers so the documented snake tokens are accepted on write."/>
+            <change action="edit" path="database/migrations/0001_01_01_000000_create_users_table.php" reason="role unsignedTinyInteger replacing the is_business_account boolean, mapping noted in a comment."/>
+            <change action="edit" path="database/migrations/2026_12_26_192603_create_categories_table.php" reason="Nullable business_id with an index so a business can own categories while null stays platform-wide."/>
+            <change action="edit" path="app/Models/User.php, Category.php, UserAddress.php" reason="Role cast plus property-read docblocks, the new category business relation, and the address fillable fix (longtitude typo and missing postal_code)."/>
+            <change action="create" path="app/Http/Middleware/EnsureBusinessStaff.php, EnsureAccountRole.php" reason="The two requested guards: member-role check on the routed business (staff accounts pass) and account-kind allow list; registered as business.staff and account aliases."/>
+            <change action="edit" path="bootstrap/app.php" reason="withMiddleware alias registration, previously an empty closure."/>
+            <change action="create" path="app/Http/Controllers/CategoryController.php, ProductController.php, ProductVariantController.php, DiscountController.php" reason="Business catalog CRUD with per-status consumer documentation and business-rule rejections (in-use category, unknown parent or category, unknown option reference, taken SKU or code)."/>
+            <change action="create" path="app/Http/Controllers/CatalogController.php, CartController.php, UserAddressController.php, OrderController.php" reason="Public browse, cart, address book and order endpoints."/>
+            <change action="create" path="app/Http/Controllers/Concerns/HandlesCatalogRequests.php" reason="Trait holding the guard-resolved business, query clamping and the message/data/meta envelopes shared by these controllers."/>
+            <change action="create" path="app/Http/Controllers/SuperAdminController.php" reason="Third login endpoint, restricted to staff accounts, token named admin."/>
+            <change action="edit" path="app/Http/Controllers/AuthController.php, BusinessController.php, WalletController.php, VerificationController.php" reason="Role checks replace the boolean flag: user login refuses both foreign kinds, business login requires the business role, personal wallet routes test the role, and email verification gained the super_admin profile."/>
+            <change action="create" path="app/Services/CategoryService.php, ProductService.php, DiscountService.php, CartService.php, OrderService.php, UserAddressService.php, CourierService.php" reason="One thin owner per table group, returning plain models, booleans or result enums; order pricing, stock locking and the checkout transaction live in OrderService."/>
+            <change action="edit" path="app/Services/WalletService.php" reason="purchase() and refund() move marketplace money between buyer and escrow as paired Success rows with an order morph reference; record() now accepts a null channel and an order reference."/>
+            <change action="edit" path="app/Services/BusinessService.php" reason="Owner registration writes the business role instead of the boolean."/>
+            <change action="create" path="app/Http/Requests/ (13 files)" reason="Category, product, variant and discount write guards; cart line, address and checkout inputs. ProductUpdateRequest inherits the store rule set prefixed with sometimes."/>
+            <change action="create" path="app/Http/Resources/ (14 files)" reason="Category, product, image, option, option value, variant, discount, courier, address, cart line, cart shop, cart, order, order shop and order item resources, with relation blocks appearing only when loaded."/>
+            <change action="edit" path="app/Http/Resources/UserResource.php, BusinessSummaryResource.php, LoginResource.php" reason="Account role in every identity block, wire() role tokens, and int/bool casts that pin the documented money and seconds fields."/>
+            <change action="edit" path="routes/api.php" reason="Super admin login, the 30/min public browse group, the slug-scoped catalog group with both guards, and the shopper group behind account:user."/>
+            <change action="edit" path="database/factories/UserFactory.php" reason="business() and superAdmin() states, defaulting to the user role."/>
+            <change action="create" path="database/seeders/SuperAdminSeeder.php" reason="Creates or promotes the first staff account from env credentials only, warning and skipping when they are absent."/>
+            <change action="edit" path="database/seeders/DatabaseSeeder.php" reason="Runs the staff seeder; the scaffold test user was dropped."/>
+            <change action="edit" path=".env.example" reason="ADMIN_SEED_EMAIL, ADMIN_SEED_PASSWORD and ADMIN_SEED_NAME documented as empty placeholders."/>
+            <change action="create" path="lang/en/catalog.php, lang/id/catalog.php, lang/en/marketplace.php, lang/id/marketplace.php" reason="Response messages for the catalog and shopper surfaces in both locales; cart and order groups are keyed by the result enum wire tokens."/>
+            <change action="edit" path="lang/en/business.php, lang/id/business.php, lang/en/auth.php, lang/id/auth.php" reason="Guard access messages and the two new login pointer messages."/>
+            <change action="edit" path="phpunit.xml" reason="memory_limit 512M: generating the OpenAPI document inside the test process exhausts the default 128M."/>
+            <change action="create" path="tests/Feature/AccountRoleFlowTest.php, CatalogAccessTest.php, BusinessCatalogFlowTest.php, DiscountFlowTest.php, MarketplaceBrowseTest.php, CartFlowTest.php, AddressFlowTest.php, CheckoutFlowTest.php" reason="75 new tests covering role login matrix, the guard matrix per staff role and account kind, catalog CRUD and sync rules, public browse, cart rules, address book, and checkout economics including the escrow ledger, discount quota and cancellation refund."/>
+            <change action="edit" path="tests/Feature/AuthFlowTest.php, VerificationFlowTest.php, WalletFlowTest.php" reason="Fixtures moved from the boolean flag to the role enum and the role token assertions updated to the wire() values."/>
+            <change action="edit" path="docs/openapi.json" reason="Regenerated: 43 paths, 57 operations, 37 schema components covering the catalog and marketplace contract."/>
+            <change action="edit" path="docs/architecture.xml" reason="Registers the middleware path, new enums, services, controllers, requests, resources, seeder, lang groups and tests; updates the users and categories schema notes and the routes and API-contract summaries."/>
+            <change action="edit" path="docs/memory.xml" reason="Three new decisions (account roles with three login endpoints, catalog access guards with per-business categories, marketplace checkout economics), two glossary terms (gudang, super admin), current state and pending list rewritten, and the older auth decision marked revised."/>
+            <change action="edit" path="docs/log.xml" reason="This entry."/>
+        </changes>
+        <verification>php artisan test: 114 passed / 973 assertions / 0 failed (was 35 before the task), including the four pre-existing suites that had to be moved to the role enum; php artisan scramble:export succeeds with 14 warnings, all of them the absent database schema (model columns unreadable) and two array-wrapping resource hints, none affecting field names or tokens; a fresh export produces no git diff, so docs/openapi.json matches the code and OpenApiContractTest passes; php -l clean on every new and changed PHP file; xmllint --noout passes on all docs XML; the new routes appear in php artisan route:list (59 total) and every documented response carries a consumer-facing description, which is what the contract test enforces; the OpenAPI document was also served and read locally through the Scalar UI. Bugs caught by the new tests and fixed: cancel incremented the discount usage instead of releasing it, public product detail leaked inactive variants, ProductUpdateRequest array rules were not pipe-split (so a nullable|array rule became one bogus rule name), creating a product with variants left has_variant false, DiscountService create did not reload database defaults, and UserAddress could not persist coordinates. NOT verified: anything needing a provisioned database (Postgres-specific constraints, lock behaviour under real concurrency) and the email or payment-gateway side effects, which remain unimplemented by design.</verification>
+    </entry>
+
 </log>
+
