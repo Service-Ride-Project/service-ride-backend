@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\PaymentMethodResource;
 use App\Services\PaymentMethodService;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -26,6 +27,7 @@ class PaymentMethodController extends Controller
      * @return JsonResponse 200 with message and data = array of
      *         PaymentMethodResource entries.
      */
+    #[OpenApiResponse(200, 'Every active channel with direction support, per-direction fee type/value and amount limits (null means unset).', type: 'array{message: string, data: PaymentMethodResource[]}')]
     public function index(Request $request): JsonResponse
     {
         $methods = $this->paymentMethods->activeList($request->query('for'));

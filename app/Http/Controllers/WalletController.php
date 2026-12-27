@@ -12,6 +12,8 @@ use App\Models\Wallet;
 use App\Services\BusinessService;
 use App\Services\PaymentMethodService;
 use App\Services\WalletService;
+use Dedoc\Scramble\Attributes\IgnoreResponse;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -41,6 +43,8 @@ class WalletController extends Controller
      *         accounts, which use the business wallet endpoints instead;
      *         500 generic on persistence failure.
      */
+    #[OpenApiResponse(200, 'Current balance; owner is "user" for a personal wallet.', type: 'array{message: string, data: WalletResource}')]
+    #[OpenApiResponse(422, 'The caller is a business account; its funds live in the business wallet.', type: 'array{message: string}')]
     public function show(Request $request): JsonResponse
     {
         $wallet = $this->personalWallet($request);
@@ -58,6 +62,8 @@ class WalletController extends Controller
      * @return JsonResponse 200 with message and a paginated
      *         WalletTransactionResource collection; business accounts get 422.
      */
+    #[OpenApiResponse(200, 'One newest-first ledger page plus its pagination meta.', type: 'array{message: string, data: WalletTransactionResource[], meta: array{current_page: int, per_page: int, total: int, last_page: int}}')]
+    #[OpenApiResponse(422, 'The caller is a business account; use the business wallet routes.', type: 'array{message: string}')]
     public function transactions(Request $request): JsonResponse
     {
         $wallet = $this->personalWallet($request);
@@ -78,6 +84,8 @@ class WalletController extends Controller
      *         mismatch, or amount outside the channel's min/max; 422 for
      *         business accounts. Balance does NOT change here.
      */
+    #[IgnoreResponse(200)]
+    #[OpenApiResponse(201, 'Pending ledger row created. The balance does not change here: it credits only when the payment is confirmed externally.', type: 'array{message: string, data: WalletTransactionResource}')]
     public function topup(WalletTopupRequest $request): JsonResponse
     {
         $wallet = $this->personalWallet($request);
@@ -97,6 +105,8 @@ class WalletController extends Controller
      *         on validation, channel mismatch/limits, or insufficient
      *         balance (wallet untouched); business accounts 422.
      */
+    #[IgnoreResponse(200)]
+    #[OpenApiResponse(201, 'Pending payout created and the wallet already debited by amount plus fee; the destination receives the full amount.', type: 'array{message: string, data: array{transaction: WalletTransactionResource, balance: string}}')]
     public function withdraw(WalletWithdrawRequest $request): JsonResponse
     {
         $wallet = $this->personalWallet($request);
@@ -115,6 +125,9 @@ class WalletController extends Controller
      * @return JsonResponse Same shapes as show(), plus 404 unknown business
      *         and 403 when the caller is not the OWNER of that business.
      */
+    #[OpenApiResponse(200, 'Business balance; owner is "business". The wallet is created on first call.', type: 'array{message: string, data: WalletResource}')]
+    #[OpenApiResponse(403, 'The caller is not the OWNER of that business.', type: 'array{message: string}')]
+    #[OpenApiResponse(404, 'No business exists with that slug.', type: 'array{message: string}')]
     public function businessShow(Request $request, string $slug): JsonResponse
     {
         $wallet = $this->businessWallet($request, $slug);
@@ -132,6 +145,9 @@ class WalletController extends Controller
      * @param string $slug Business slug from the URL path.
      * @return JsonResponse Ledger page or the business-resolution errors.
      */
+    #[OpenApiResponse(200, 'One ledger page plus pagination meta; identical shape to GET /api/wallet/transactions.', type: 'array{message: string, data: WalletTransactionResource[], meta: array{current_page: int, per_page: int, total: int, last_page: int}}')]
+    #[OpenApiResponse(403, 'The caller is not the OWNER of that business.', type: 'array{message: string}')]
+    #[OpenApiResponse(404, 'No business exists with that slug.', type: 'array{message: string}')]
     public function businessTransactions(Request $request, string $slug): JsonResponse
     {
         $wallet = $this->businessWallet($request, $slug);
@@ -149,6 +165,10 @@ class WalletController extends Controller
      * @param string $slug Business slug from the URL path.
      * @return JsonResponse Same as topup(), plus the business-resolution errors.
      */
+    #[IgnoreResponse(200)]
+    #[OpenApiResponse(201, 'Pending top-up row created for the business wallet.', type: 'array{message: string, data: WalletTransactionResource}')]
+    #[OpenApiResponse(403, 'The caller is not the OWNER of that business.', type: 'array{message: string}')]
+    #[OpenApiResponse(404, 'No business exists with that slug.', type: 'array{message: string}')]
     public function businessTopup(WalletTopupRequest $request, string $slug): JsonResponse
     {
         $wallet = $this->businessWallet($request, $slug);
@@ -166,6 +186,10 @@ class WalletController extends Controller
      * @param string $slug Business slug from the URL path.
      * @return JsonResponse Same as withdraw(), plus the business-resolution errors.
      */
+    #[IgnoreResponse(200)]
+    #[OpenApiResponse(201, 'Pending payout created and the business wallet already debited by amount plus fee.', type: 'array{message: string, data: array{transaction: WalletTransactionResource, balance: string}}')]
+    #[OpenApiResponse(403, 'The caller is not the OWNER of that business.', type: 'array{message: string}')]
+    #[OpenApiResponse(404, 'No business exists with that slug.', type: 'array{message: string}')]
     public function businessWithdraw(WalletWithdrawRequest $request, string $slug): JsonResponse
     {
         $wallet = $this->businessWallet($request, $slug);

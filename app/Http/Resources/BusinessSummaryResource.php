@@ -25,7 +25,7 @@ class BusinessSummaryResource extends JsonResource
         $business = $this->resource['business'];
 
         return [
-            'business_id' => $business->id,
+            'business_id' => (int) $business->id,
             'name' => $business->name,
             'slug' => $business->slug,
             'role' => $this->resource['role']->name,

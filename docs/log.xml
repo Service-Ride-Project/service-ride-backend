@@ -660,4 +660,39 @@
         <verification>xmllint --noout passes on docs/tasks.xml, docs/architecture.xml and docs/log.xml; git check-ignore -v reports the .gitignore rule matching docs/tasks.xml, and git status shows the file absent from the working-tree listing.</verification>
     </entry>
 
+<entry timestamp="2026-12-27T20:30:00+07:00" author="owner" task="generate the API contract with Scramble and retire docs/api.xml">
+        <summary>
+            The hand-maintained contract is replaced by a code-generated OpenAPI 3.1 document.
+            dedoc/scramble was added as a dev dependency (v0.13.55, illuminate/contracts allows ^13.0);
+            scalar/laravel was deliberately not installed because Scramble renders Scalar natively since
+            0.13.25 (renderer key in config). The exported snapshot is committed at docs/openapi.json so
+            offline tooling and the frontend agent can read it without a running backend, while the live
+            routes stay local-only (/docs/api UI, /docs/api.json spec, RestrictedDocsAccess gate).
+            Coverage was raised to parity with the old file: every response status now states when it is
+            returned and resource-backed bodies declare their shape, with the repeated 429 wording read
+            from the throttle middleware by an operation transformer instead of annotated fifteen times.
+            Shared validation/authentication failures stay as component refs and were left unannotated on
+            purpose. docs/api.xml is frozen in place (status attribute and header note), its endpoint
+            entries untouched.
+        </summary>
+        <changes>
+            <change action="edit" path="composer.json" reason="dedoc/scramble ^0.13.55 in require-dev; composer.lock updated by the install."/>
+            <change action="edit" path="composer.lock" reason="Scramble and its dependencies (nikic/php-parser, phpstan/phpdoc-parser, spatie/laravel-package-tools, myclabs/deep-copy) recorded."/>
+            <change action="create" path="config/scramble.php" reason="Published with vendor:publish, then tuned: export_path docs/openapi.json, renderer scalar with a UI title, info version 1.0.0 plus description, and MiddlewareAuthSecurityStrategy enabled so auth:api serializes as http bearer."/>
+            <change action="edit" path="app/Providers/AppServiceProvider.php" reason="configureApiDocs(): document transformer sets the info title, operation transformer rewrites each auto-generated 429 with the limit parsed from the route throttle middleware; skipped entirely when the dev-only package is absent."/>
+            <change action="edit" path="app/Http/Controllers/AuthController.php" reason="Response annotations on all five actions (success shapes and 401/403/500 meanings)."/>
+            <change action="edit" path="app/Http/Controllers/BusinessController.php" reason="Response annotations on register and login incl. the LoginResource-backed token body and 403/404 meanings."/>
+            <change action="edit" path="app/Http/Controllers/VerificationController.php" reason="Response annotations on the four token endpoints; 500 responses that live behind private helpers were missing and are now declared."/>
+            <change action="edit" path="app/Http/Controllers/PaymentMethodController.php" reason="Success body declared as a list of PaymentMethodResource with its consumer-visible meaning."/>
+            <change action="edit" path="app/Http/Controllers/WalletController.php" reason="All eight wallet actions annotated: wallet and ledger envelope shapes, 201 declared with the inferred 200 ignored, and the business-account 422 / non-OWNER 403 / unknown-slug 404 that inference could not reach."/>
+            <change action="create" path="docs/openapi.json" reason="Generated snapshot committed as the consumer contract: 21 paths, bearer security scheme, 71-plus documented responses matching the frozen api.xml status sets."/>
+            <change action="create" path="tests/Feature/OpenApiContractTest.php" reason="Four DB-free guards: route coverage, per-response descriptions, bearer documentation, and snapshot freshness (verified to fail on an unexported description change)."/>
+            <change action="edit" path="docs/api.xml" reason="Header note and root status attribute marking the file superseded by docs/openapi.json; no endpoint entry changed."/>
+            <change action="edit" path="AGENTS.md" reason="Documentation System table: api.xml row flipped to superseded, docs/openapi.json row added, new Generating the API contract section, legacy format section retitled."/>
+            <change action="edit" path="docs/architecture.xml" reason="Registered config/scramble.php, docs/openapi.json and the new test; AppServiceProvider role and api.xml status updated."/>
+            <change action="edit" path="docs/memory.xml" reason="Decision recorded (generated contract, scalar/laravel rejected, MCP bridge choice) plus current-state and pending follow-ups."/>
+        </changes>
+        <verification>php artisan scramble:export succeeds with 5 warnings, all caused by the absent database (model columns unreadable) and two resource-model hints, none affecting field names; a status-by-status diff of docs/openapi.json against all 20 endpoints in docs/api.xml reports no gap; php artisan test passes 35 tests / 305 assertions (the 31 prior tests unchanged); serving on a spare port returned HTTP 200 for /docs/api with the @scalar/api-reference bundle and HTTP 200 for /docs/api.json (title Service Ride API, 21 paths), with the routes still gated to the local environment by RestrictedDocsAccess; the freshness guard was proven by editing one response description without re-exporting (test failed with the expected diff) and reverting it (test passed again); php -l clean on the seven changed PHP files; Pint was not run because the repository was already not Pint-clean on untouched files and reformatting would have widened the diff; xmllint --noout passes on all docs XML. NOT verified: the frontend-side MCP connection, which can only be checked inside the frontend agent's own session.</verification>
+    </entry>
+
 </log>

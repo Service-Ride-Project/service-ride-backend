@@ -9,6 +9,7 @@ use App\Http\Resources\LoginResource;
 use App\Jobs\SendVerificationCodeJob;
 use App\Services\BusinessService;
 use App\Services\UserService;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Arr;
@@ -37,6 +38,8 @@ class BusinessController extends Controller
      *         the verify_email magic-link email is queued for the owner.
      *         500 with a generic failure message when the transaction fails.
      */
+    #[OpenApiResponse(201, 'Owner account, business profile and OWNER membership created in one transaction; the owner receives a verification email with their magic link.')]
+    #[OpenApiResponse(500, 'Server error during creation; the transaction rolled back and nothing was saved. Safe to retry.')]
     public function register(BusinessRegisterRequest $request, BusinessService $businessService)
     {
         $validated = $request->validated();
@@ -94,6 +97,10 @@ class BusinessController extends Controller
      *         business; 422 when the account is not a business account;
      *         429 when rate limited.
      */
+    #[OpenApiResponse(200, 'Bearer token issued for this business session; data.business.role carries the member role, and data.not_verified_email behaves exactly as on POST /api/login.', type: 'array{message: string, data: LoginResource}')]
+    #[OpenApiResponse(401, 'Unknown email or wrong password.')]
+    #[OpenApiResponse(403, 'The account is blocked, or it is not a member of this business.')]
+    #[OpenApiResponse(404, 'No business exists with that slug.')]
     public function login(string $slug, AuthLoginRequest $request, UserService $users, BusinessService $businessService): JsonResponse
     {
         $business = $businessService->findBySlug($slug);

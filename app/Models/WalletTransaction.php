@@ -15,6 +15,24 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * amount is a positive magnitude, direction follows the type
  * (purchase/withdrawal debit, the rest credit) and balance_after records
  * the wallet balance right after applying it.
+ *
+ * Money columns are typed as strings because the decimal cast returns the
+ * database's fixed-point text, so no precision is lost over JSON.
+ *
+ * @property-read int $id
+ * @property-read string $uuid
+ * @property-read int $wallet_id
+ * @property-read WalletTransactionTypeEnum $type
+ * @property-read string $amount
+ * @property-read string $fee
+ * @property-read string $balance_after
+ * @property-read WalletTransactionStatusEnum $status
+ * @property-read string|null $reference_type
+ * @property-read int|null $reference_id
+ * @property-read int|null $payment_method_id
+ * @property-read array<string, mixed>|null $meta Frozen channel and destination snapshot.
+ * @property-read \Illuminate\Support\Carbon|null $created_at
+ * @property-read \Illuminate\Support\Carbon|null $updated_at
  */
 class WalletTransaction extends Model
 {

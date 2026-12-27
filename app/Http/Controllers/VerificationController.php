@@ -12,6 +12,7 @@ use App\Models\VerificationCode;
 use App\Services\BusinessService;
 use App\Services\UserService;
 use App\Services\VerificationCodeService;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
@@ -51,6 +52,8 @@ class VerificationController extends Controller
      *         token cannot be consumed; 500 generic message if the database
      *         write fails (transaction rolled back, nothing changed).
      */
+    #[OpenApiResponse(200, 'Email verified and the account activated for login. data.profile selects the success page (individual | business_owner | business_employee); data.business is null for individual accounts.', type: 'array{message: string, data: VerifyEmailResource}')]
+    #[OpenApiResponse(500, 'Server error; the transaction rolled back and nothing was changed. Safe to retry the same request.', type: 'array{message: string}')]
     public function verifyEmail(VerificationTokenRequest $request): JsonResponse
     {
         $code = $this->verificationCodes->find($request->input('token'), VerificationCodeForEnum::VERIFY_MAIL);
@@ -113,6 +116,7 @@ class VerificationController extends Controller
      *         422 with invalid/used/expired wording otherwise. Never reveals
      *         which user owns the token.
      */
+    #[OpenApiResponse(200, 'Token is valid and unused. data.for names the flow to render (verify_email | forgot_password | change_email) and expires_at is the ISO 8601 deadline. The response never reveals which user owns the token.', type: 'array{message: string, data: array{for: string, expires_at: string}}')]
     public function checkToken(VerificationTokenRequest $request): JsonResponse
     {
         $uuid = $request->input('token');
@@ -146,6 +150,8 @@ class VerificationController extends Controller
      *         updated; 422 on validation failure or an unconsumable token;
      *         500 generic message if the write fails (nothing changed).
      */
+    #[OpenApiResponse(200, 'Password updated; the token is consumed and can no longer be used.')]
+    #[OpenApiResponse(500, 'Server error; the password is unchanged. Safe to retry.', type: 'array{message: string}')]
     public function resetPassword(ForgotPasswordResetRequest $request): JsonResponse
     {
         $code = $this->verificationCodes->find($request->input('token'), VerificationCodeForEnum::FORGOT_PASSWORD);
@@ -194,6 +200,8 @@ class VerificationController extends Controller
      *         address); 422 on an unconsumable or payload-less token; 500
      *         generic message if the write fails (nothing changed).
      */
+    #[OpenApiResponse(200, 'The account email is replaced by the new address, which is now verified; data.email echoes it.', type: 'array{message: string, data: array{email: string}}')]
+    #[OpenApiResponse(500, 'Server error; the email is unchanged. Safe to retry.', type: 'array{message: string}')]
     public function confirmChangeEmail(VerificationTokenRequest $request): JsonResponse
     {
         $code = $this->verificationCodes->find($request->input('token'), VerificationCodeForEnum::CHANGE_EMAIL);

@@ -31,8 +31,8 @@ class LoginResource extends JsonResource
         return [
             'access_token' => $this->resource['token']->accessToken,
             'token_type' => 'Bearer',
-            'expires_in' => $this->resource['token']->expiresIn,
-            'not_verified_email' => $this->resource['not_verified_email'],
+            'expires_in' => (int) $this->resource['token']->expiresIn,
+            'not_verified_email' => (bool) $this->resource['not_verified_email'],
             'user' => UserResource::make($this->resource['user'])->toArray($request),
             'business' => $this->when(
                 isset($this->resource['access']),

@@ -11,6 +11,7 @@ use App\Jobs\SendVerificationCodeJob;
 use App\Services\UserService;
 use App\Services\VerificationCodeService;
 use App\Services\WalletService;
+use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -42,6 +43,8 @@ class AuthController extends Controller
      *         422 on validation failure; 500 with a generic message when the
      *         inserts fail (nothing saved, no email queued).
      */
+    #[OpenApiResponse(201, 'Account created and the verification email queued. The account may log in immediately but is treated as not verified until the link is used.')]
+    #[OpenApiResponse(500, 'Server error during creation; nothing was saved and no email was sent. Safe to retry.')]
     public function registerUser(AuthRegisterUserRequest $request, UserService $users, WalletService $wallets): JsonResponse
     {
         $data = $request->validated();
@@ -90,6 +93,9 @@ class AuthController extends Controller
      *         account is a business account and must use
      *         POST /api/business/{slug}/login; 429 when rate limited.
      */
+    #[OpenApiResponse(200, 'Bearer token issued. Check data.not_verified_email to choose the landing screen.', type: 'array{message: string, data: LoginResource}')]
+    #[OpenApiResponse(401, 'Unknown email or wrong password; the message is identical for both cases.')]
+    #[OpenApiResponse(403, 'The account is blocked.')]
     public function loginUser(AuthLoginRequest $request, UserService $users): JsonResponse
     {
         $user = $users->verifyCredentials($request->input('email'), $request->input('password'));
@@ -136,6 +142,7 @@ class AuthController extends Controller
      *         forgot_password link (60-minute expiry) is emailed only when
      *         the address exists; 422 on input validation; 429 rate limited.
      */
+    #[OpenApiResponse(200, 'Always returned with the same body; the reset link is emailed only when the address is registered, so accounts cannot be enumerated.')]
     public function forgotPassword(ForgotPasswordRequest $request, UserService $users): JsonResponse
     {
         $user = $users->findByEmail($request->input('email'));
@@ -160,6 +167,7 @@ class AuthController extends Controller
      * @return JsonResponse 200 with a confirmation message; 401 when no
      *         valid bearer token was presented; 429 when rate limited.
      */
+    #[OpenApiResponse(200, 'The presented token is revoked; later calls with it return 401. Sessions on other devices stay valid.')]
     public function logout(Request $request): JsonResponse
     {
         $token = $request->user()->currentAccessToken();
@@ -186,6 +194,9 @@ class AuthController extends Controller
      *         valid token; 429 when rate limited; 500 generic message when
      *         invalidation or queueing fails (no new link sent).
      */
+    #[OpenApiResponse(200, 'A fresh verification link was emailed; every older pending link for this account is now invalid.')]
+    #[OpenApiResponse(422, 'The email address on this account is already verified.')]
+    #[OpenApiResponse(500, 'Server error; no new link was sent. Safe to retry.')]
     public function resendVerificationEmail(Request $request, VerificationCodeService $verificationCodes): JsonResponse
     {
         $user = $request->user();
