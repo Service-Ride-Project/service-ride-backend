@@ -16,13 +16,13 @@
 </head>
 <body>
     <h1>Invoice {{ $order->number }}</h1>
-    <div class="muted">Completed {{ optional($order->completed_at)->format('d M Y H:i') }}</div>
+    <div class="muted">Paid {{ optional($order->paid_at)->format('d M Y H:i') }}</div>
 
     <h2>Delivered to</h2>
     <div>{{ $order->address_snapshot['name'] ?? '' }}</div>
     <div>{{ $order->address_snapshot['full_address'] ?? '' }} {{ $order->address_snapshot['postal_code'] ?? '' }}</div>
 
-    @foreach ($order->shops as $shop)
+    @foreach ($shops as $shop)
         <h2>{{ $shop->business_name }}</h2>
         <table>
             <thead>
@@ -47,10 +47,10 @@
 
     <h2>Summary</h2>
     <table>
-        <tr><td>Subtotal</td><td class="num">{{ number_format((float) $order->subtotal, 2, ',', '.') }}</td></tr>
-        <tr><td>Shipping</td><td class="num">{{ number_format((float) $order->shipping_total, 2, ',', '.') }}</td></tr>
-        <tr><td>Discounts</td><td class="num">-{{ number_format((float) $order->discount_total, 2, ',', '.') }}</td></tr>
-        <tr class="total"><td>Total paid</td><td class="num">{{ number_format((float) $order->grand_total, 2, ',', '.') }}</td></tr>
+        <tr><td>Subtotal</td><td class="num">{{ number_format($totals['subtotal'], 2, ',', '.') }}</td></tr>
+        <tr><td>Shipping</td><td class="num">{{ number_format($totals['shipping'], 2, ',', '.') }}</td></tr>
+        <tr><td>Discounts</td><td class="num">-{{ number_format($totals['discounts'], 2, ',', '.') }}</td></tr>
+        <tr class="total"><td>Total</td><td class="num">{{ number_format($totals['total'], 2, ',', '.') }}</td></tr>
     </table>
 </body>
 </html>

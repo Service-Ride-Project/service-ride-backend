@@ -8,6 +8,7 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\EmailVerificationController;
+use App\Http\Controllers\InvoiceController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PasswordResetController;
 use App\Http\Controllers\PaymentMethodController;
@@ -101,6 +102,7 @@ Route::middleware('auth:api')->group(function (): void {
 
                 Route::get('/orders', [BusinessOrderController::class, 'index']);
                 Route::get('/orders/{shop}', [BusinessOrderController::class, 'show']);
+                Route::get('/orders/{shop}/invoice', [InvoiceController::class, 'shop']);
                 Route::patch('/orders/{shop}/status', [BusinessOrderController::class, 'updateStatus'])->middleware('throttle:30,1');
 
                 Route::get('/discounts', [DiscountController::class, 'index']);
@@ -128,6 +130,7 @@ Route::middleware('auth:api')->group(function (): void {
             Route::get('/orders', [OrderController::class, 'index']);
             Route::get('/orders/{order}', [OrderController::class, 'show']);
             Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
+            Route::get('/orders/{order}/invoice', [InvoiceController::class, 'order']);
         });
 
         // Platform administration: super admin accounts only.
@@ -135,6 +138,7 @@ Route::middleware('auth:api')->group(function (): void {
             ->middleware('account:super_admin')
             ->group(function (): void {
                 Route::get('/payment-methods', [SuperAdminPaymentMethodController::class, 'index']);
+            Route::get('/orders/{order}/invoice', [InvoiceController::class, 'platform']);
                 Route::post('/payment-methods', [SuperAdminPaymentMethodController::class, 'store'])->middleware('throttle:10,1');
                 Route::patch('/payment-methods/{method}', [SuperAdminPaymentMethodController::class, 'update'])->middleware('throttle:10,1');
             });

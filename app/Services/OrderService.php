@@ -140,6 +140,8 @@ class OrderService
             $this->consumeStock($groups);
             $this->consumeQuota($applied);
 
+            GenerateOrderInvoiceJob::dispatch($order->id)->afterCommit();
+
             $cart?->items()->delete();
 
             return [

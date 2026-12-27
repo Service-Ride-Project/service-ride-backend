@@ -1042,5 +1042,36 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T01:30:00+07:00" author="assistant" task="issue printable invoices at checkout and add invoice downloads for buyers, sellers and platform staff">
+        <summary>
+            Invoices are now issued when the order is placed rather than when it completes, so every paid order has a
+            printable document. Three PDF download endpoints were added: the buyer downloads the invoice of an order
+            they placed, business staff download the invoice of their own shop slice, and platform staff download any
+            order invoice. A shop invoice is a separate document with that slice's goods, shipping, discounts and total.
+            The invoice template now shows the paid date and takes its totals from the document being rendered. An
+            invoice missing from the register (for example an order placed before this change) is rendered on first
+            request.
+        </summary>
+        <files>
+            <file path="app/Enums/UploadKindEnum.php" change="modified">ShopInvoice=3 added.</file>
+            <file path="app/Services/OrderInvoiceService.php" change="modified">generateForShop added; totals passed to the template.</file>
+            <file path="app/Services/OrderService.php" change="modified">Invoice queued at checkout after commit.</file>
+            <file path="app/Http/Controllers/InvoiceController.php" change="added">Order, shop and platform PDF downloads.</file>
+            <file path="resources/views/pdf/order-invoice.blade.php" change="modified">Paid date, per-document totals, loops the shops passed in.</file>
+            <file path="routes/api.php" change="modified">Invoice routes for the buyer, business staff and super admin.</file>
+            <file path="tests/Feature/MarketplaceFulfillmentTest.php" change="modified">Checkout filing and the three download audiences tested.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the three PDF operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for InvoiceController, the shop invoice and the test.</file>
+            <file path="docs/memory.xml" change="modified">Decision: invoices at checkout and the three download audiences.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 154 passed, 1283 assertions (sqlite in memory). The PDF
+            tests check the %PDF signature and the content type. scramble:export ran with 18 warnings: the 17 existing
+            ones about missing dev database tables plus UploadList, which is the same missing-table warning. xmllint
+            --noout docs/*.xml passed. Not verified: a rendered layout in a browser print dialog.
+        </verification>
+    </entry>
+
 </log>
 
