@@ -199,15 +199,80 @@ class WalletService
     }
 
     /**
+     * Pay for an order: move the grand total from the buyer into escrow.
+     *
+     * Both ledger rows share one transaction under a row lock on the buyer
+     * wallet, so concurrent checkouts can never overdraw it. The order is
+     * paid the moment this returns Ok; settlement to businesses is a separate
+     * later movement.
+     *
+     * @param Wallet $buyer Wallet being debited.
+     * @param Wallet $escrow Platform wallet being credited.
+     * @param float $amount Grand total to move.
+     * @param \App\Models\Order $order Order the payment belongs to.
+     * @param array<string, mixed> $meta Snapshot stored on both rows.
+     * @return array{status: WalletActionResultEnum, order?: \App\Models\Order} Ok when the
+     *         money moved, or Insufficient when the balance was too low
+     *         (nothing is written in that case).
+     */
+    public function purchase(Wallet $buyer, Wallet $escrow, float $amount, \App\Models\Order $order, array $meta): array
+    {
+        return DB::transaction(function () use ($buyer, $escrow, $amount, $order, $meta): array {
+            $locked = Wallet::query()->whereKey($buyer->id)->lockForUpdate()->firstOrFail();
+
+            if ((float) $locked->balance < $amount) {
+                return ['status' => WalletActionResultEnum::Insufficient];
+            }
+
+            $locked->decrement('balance', $amount);
+            $escrow->increment('balance', $amount);
+            $locked->refresh();
+            $escrow->refresh();
+
+            $this->record($locked, WalletTransactionTypeEnum::Purchase, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+            $this->record($escrow, WalletTransactionTypeEnum::Purchase, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+
+            return ['status' => WalletActionResultEnum::Ok];
+        });
+    }
+
+    /**
+     * Return escrowed funds to the buyer after a cancellation.
+     *
+     * @param Wallet $escrow Platform wallet being debited.
+     * @param Wallet $buyer Wallet receiving the money back.
+     * @param float $amount Amount originally paid.
+     * @param \App\Models\Order $order Order being refunded.
+     * @param array<string, mixed> $meta Snapshot stored on both rows.
+     * @return void
+     */
+    public function refund(Wallet $escrow, Wallet $buyer, float $amount, \App\Models\Order $order, array $meta): void
+    {
+        DB::transaction(function () use ($escrow, $buyer, $amount, $order, $meta): void {
+            $lockedEscrow = Wallet::query()->whereKey($escrow->id)->lockForUpdate()->firstOrFail();
+            $lockedBuyer = Wallet::query()->whereKey($buyer->id)->lockForUpdate()->firstOrFail();
+
+            $lockedEscrow->decrement('balance', $amount);
+            $lockedBuyer->increment('balance', $amount);
+            $lockedEscrow->refresh();
+            $lockedBuyer->refresh();
+
+            $this->record($lockedEscrow, WalletTransactionTypeEnum::Refund, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+            $this->record($lockedBuyer, WalletTransactionTypeEnum::Refund, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+        });
+    }
+
+    /**
      * Insert one ledger row capturing the wallet balance at write time.
      *
      * @param Wallet $wallet Wallet the row belongs to.
      * @param WalletTransactionTypeEnum $type Ledger type.
      * @param float $amount Positive magnitude.
      * @param float $fee Channel fee captured at request time.
-     * @param PaymentMethod $method Channel used.
-     * @param array<string, mixed> $meta Destination and fee snapshot.
+     * @param PaymentMethod|null $method Channel used, null for wallet-internal moves.
+     * @param array<string, mixed> $meta Snapshot of the operation.
      * @param WalletTransactionStatusEnum $status Row status (pending here; success on confirmation).
+     * @param \App\Models\Order|null $order Marketplace order this row references.
      * @return WalletTransaction The persisted row.
      */
     private function record(
@@ -215,9 +280,10 @@ class WalletService
         WalletTransactionTypeEnum $type,
         float $amount,
         float $fee,
-        PaymentMethod $method,
+        ?PaymentMethod $method,
         array $meta,
         WalletTransactionStatusEnum $status,
+        ?\App\Models\Order $order = null,
     ): WalletTransaction {
         return WalletTransaction::create([
             'uuid' => (string) Str::uuid7(),
@@ -227,8 +293,10 @@ class WalletService
             'fee' => $fee,
             'balance_after' => $wallet->balance,
             'status' => $status,
-            'payment_method_id' => $method->id,
+            'payment_method_id' => $method?->id,
             'meta' => $meta,
+            'reference_type' => $order === null ? null : \App\Models\Order::class,
+            'reference_id' => $order?->id,
         ]);
     }
 }

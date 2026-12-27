@@ -2,12 +2,16 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DiscountController;
+use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SuperAdminController;
+use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\WalletController;
 use Illuminate\Http\Request;
@@ -28,6 +32,14 @@ Route::post('/verify/email', [VerificationController::class, 'verifyEmail']);
 Route::post('/verify/check', [VerificationController::class, 'checkToken']);
 Route::post('/forgot-password/reset', [VerificationController::class, 'resetPassword']);
 Route::post('/change-email/confirm', [VerificationController::class, 'confirmChangeEmail']);
+
+// Public marketplace browse (30 requests/minute per IP).
+Route::middleware('throttle:30,1')->group(function (): void {
+    Route::get('/categories', [CatalogController::class, 'categories']);
+    Route::get('/products', [CatalogController::class, 'products']);
+    Route::get('/products/{slug}', [CatalogController::class, 'product'])->where('slug', '[A-Za-z0-9\-]+');
+    Route::get('/couriers', [CatalogController::class, 'couriers']);
+});
 
 // Authenticated (bearer token required; unverified accounts may still call).
 Route::middleware('auth:api')->group(function (): void {
@@ -87,6 +99,25 @@ Route::middleware('auth:api')->group(function (): void {
             Route::patch('/discounts/{discount}', [DiscountController::class, 'update'])->middleware('throttle:5,1');
             Route::delete('/discounts/{discount}', [DiscountController::class, 'destroy'])->middleware('throttle:5,1');
         });
+
+    // Shopping flows: regular user accounts only.
+    Route::middleware('account:user')->group(function (): void {
+        Route::get('/cart', [CartController::class, 'index']);
+        Route::post('/cart/items', [CartController::class, 'store'])->middleware('throttle:5,1');
+        Route::patch('/cart/items/{item}', [CartController::class, 'update'])->middleware('throttle:5,1');
+        Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])->middleware('throttle:5,1');
+        Route::delete('/cart', [CartController::class, 'clear'])->middleware('throttle:5,1');
+
+        Route::get('/addresses', [UserAddressController::class, 'index']);
+        Route::post('/addresses', [UserAddressController::class, 'store'])->middleware('throttle:5,1');
+        Route::patch('/addresses/{address}', [UserAddressController::class, 'update'])->middleware('throttle:5,1');
+        Route::delete('/addresses/{address}', [UserAddressController::class, 'destroy'])->middleware('throttle:5,1');
+
+        Route::post('/orders/checkout', [OrderController::class, 'checkout'])->middleware('throttle:5,1');
+        Route::get('/orders', [OrderController::class, 'index']);
+        Route::get('/orders/{order}', [OrderController::class, 'show']);
+        Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
+    });
 
     Route::get('/user', function (Request $request) {
         return $request->user();

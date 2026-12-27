@@ -13,7 +13,8 @@ class UserAddress extends Model
         'city_id',
         'full_address',
         'latitude',
-        'longtitude',
+        'longitude',
+        'postal_code',
         'user_id',
     ];
 

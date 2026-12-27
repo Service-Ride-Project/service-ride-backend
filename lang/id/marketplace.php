@@ -1,0 +1,47 @@
+<?php
+
+return [
+    'failed' => 'Aksi gagal. Silakan coba lagi.',
+    'browse' => [
+        'categories' => 'Kategori berhasil diambil.',
+        'products' => 'Produk berhasil diambil.',
+        'product' => 'Produk berhasil diambil.',
+        'not_found' => 'Produk tidak ditemukan.',
+        'couriers' => 'Kurir berhasil diambil.',
+    ],
+    'cart' => [
+        'retrieved' => 'Keranjang berhasil diambil.',
+        'added' => 'Produk ditambahkan ke keranjang.',
+        'merged' => 'Jumlah pada baris keranjang yang sama telah diperbarui.',
+        'updated' => 'Baris keranjang diperbarui.',
+        'removed' => 'Produk dihapus dari keranjang.',
+        'cleared' => 'Keranjang Anda sudah kosong.',
+        'not_found' => 'Baris keranjang tersebut tidak ditemukan.',
+        'product_unavailable' => 'Produk ini sudah tidak dijual.',
+        'variant_required' => 'Pilih varian terlebih dahulu sebelum menambahkan produk ini.',
+        'variant_unavailable' => 'Varian yang dipilih sudah tidak tersedia.',
+        'insufficient_stock' => 'Stok tidak cukup untuk jumlah tersebut.',
+    ],
+    'address' => [
+        'retrieved' => 'Alamat berhasil diambil.',
+        'created' => 'Alamat tersimpan.',
+        'updated' => 'Alamat diperbarui.',
+        'deleted' => 'Alamat dihapus.',
+        'not_found' => 'Alamat tidak ditemukan.',
+    ],
+    'order' => [
+        'created' => 'Pesanan berhasil dibuat dan dibayar dari wallet Anda.',
+        'retrieved' => 'Pesanan berhasil diambil.',
+        'detail' => 'Detail pesanan diambil.',
+        'cancelled' => 'Pesanan dibatalkan; nominal dikembalikan ke wallet Anda.',
+        'not_found' => 'Pesanan tidak ditemukan.',
+        'empty_cart' => 'Keranjang Anda kosong; tambahkan produk terlebih dahulu.',
+        'unknown_address' => 'Alamat tersebut tidak ada di buku alamat Anda.',
+        'unknown_courier' => 'Kurir yang dipilih tidak tersedia.',
+        'unavailable_item' => 'Salah satu produk di keranjang tidak lagi dapat dibeli sesuai pilihan Anda.',
+        'insufficient_stock' => 'Stok salah satu produk di keranjang tidak cukup. Kurangi jumlah lalu coba lagi.',
+        'insufficient_balance' => 'Saldo wallet Anda tidak cukup untuk pesanan ini. Silakan top up terlebih dahulu.',
+        'unusable_discount' => 'Salah satu kode diskon tidak lagi dapat digunakan.',
+        'not_cancellable' => 'Pesanan ini tidak dapat dibatalkan lagi.',
+    ],
+];

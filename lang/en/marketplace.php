@@ -1,0 +1,47 @@
+<?php
+
+return [
+    'failed' => 'The operation failed. Please try again.',
+    'browse' => [
+        'categories' => 'Categories retrieved.',
+        'products' => 'Products retrieved.',
+        'product' => 'Product retrieved.',
+        'not_found' => 'Product not found.',
+        'couriers' => 'Couriers retrieved.',
+    ],
+    'cart' => [
+        'retrieved' => 'Cart retrieved.',
+        'added' => 'Item added to your cart.',
+        'merged' => 'Quantity updated on the existing cart line.',
+        'updated' => 'Cart line updated.',
+        'removed' => 'Item removed from your cart.',
+        'cleared' => 'Your cart is empty now.',
+        'not_found' => 'That cart line was not found.',
+        'product_unavailable' => 'This product is no longer on sale.',
+        'variant_required' => 'Choose a variant before adding this product.',
+        'variant_unavailable' => 'The chosen variant is no longer available.',
+        'insufficient_stock' => 'Not enough stock left for that amount.',
+    ],
+    'address' => [
+        'retrieved' => 'Addresses retrieved.',
+        'created' => 'Address saved.',
+        'updated' => 'Address updated.',
+        'deleted' => 'Address deleted.',
+        'not_found' => 'Address not found.',
+    ],
+    'order' => [
+        'created' => 'Order created and paid from your wallet.',
+        'retrieved' => 'Orders retrieved.',
+        'detail' => 'Order retrieved.',
+        'cancelled' => 'Order cancelled; the amount is refunded to your wallet.',
+        'not_found' => 'Order not found.',
+        'empty_cart' => 'Your cart is empty; add an item first.',
+        'unknown_address' => 'That address is not in your address book.',
+        'unknown_courier' => 'The chosen courier is not available.',
+        'unavailable_item' => 'One of the cart items can no longer be bought as configured.',
+        'insufficient_stock' => 'One of the cart items no longer has enough stock. Lower the quantity and try again.',
+        'insufficient_balance' => 'Your wallet balance is not enough for this order. Top up first.',
+        'unusable_discount' => 'One of the discount codes can no longer be used.',
+        'not_cancellable' => 'This order can no longer be cancelled.',
+    ],
+];
