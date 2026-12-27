@@ -1025,5 +1025,22 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T00:10:00+07:00" author="assistant" task="require automatic per-topic commits in the agents guide">
+        <summary>
+            The owner had to ask for commits by hand twice, and the last change went into one mixed commit. The Git
+            Commits section of AGENTS.md now makes commits mandatory: commit as soon as a requested, verified task
+            changes files, one logical topic per commit, docs committed with the topic that caused them. A splitting
+            rule covers files shared by two topics: stage only the topic's hunks, and if a clean split is impossible,
+            do not commit and ask the owner. The rule is also saved to memory for later sessions.
+        </summary>
+        <files>
+            <file path="AGENTS.md" change="modified">Cadence rewritten as mandatory per-topic commits; splitting rule added.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            Documentation-only change. xmllint --noout docs/*.xml checked; the rule text was read back after the edit.
+        </verification>
+    </entry>
+
 </log>
 
