@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BusinessOrderController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\BusinessEmployeeController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DiscountController;
@@ -60,6 +61,15 @@ Route::middleware('auth:api')->group(function (): void {
         Route::post('/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:5,1');
 
         Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+
+        // The caller's own role in a business, and the owner's team list. Outside
+        // business.staff so every member role can read its own role.
+        Route::prefix('business/{slug}')
+            ->where(['slug' => '[A-Za-z0-9\-]+'])
+            ->group(function (): void {
+                Route::get('/me', [BusinessEmployeeController::class, 'me']);
+                Route::get('/employees', [BusinessEmployeeController::class, 'index']);
+            });
 
         // Business wallet, OWNER-only per business.
         Route::prefix('business/{slug}')

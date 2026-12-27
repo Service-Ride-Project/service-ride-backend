@@ -1228,5 +1228,33 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T07:30:00+07:00" author="assistant" task="add business role endpoints for the signed-in member and the owner's team list">
+        <summary>
+            GET /api/business/{slug}/me returns the caller's role in the business for every member role, including the roles
+            that the catalog guard refuses (operations, mechanic and driver). GET /api/business/{slug}/employees lists every
+            member with its role and is limited to the owner; platform staff may view both. Changing or removing a member's
+            role is not built.
+        </summary>
+        <files>
+            <file path="app/Http/Controllers/BusinessEmployeeController.php" change="added">Own role and team list.</file>
+            <file path="app/Http/Resources/EmployeeResource.php" change="added">Member identity and role.</file>
+            <file path="app/Services/BusinessService.php" change="modified">employees() lists memberships with their users.</file>
+            <file path="routes/api.php" change="modified">The two business role routes, outside the catalog staff guard but inside the verified-account gate.</file>
+            <file path="lang/en/business.php" change="modified">Employee message keys.</file>
+            <file path="lang/id/business.php" change="modified">Employee message keys in Indonesian.</file>
+            <file path="tests/Feature/BusinessEmployeeTest.php" change="added">Role reads, refusals, gate, team list and owner-only limit.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the two business role operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the controller, resource and test.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the business role endpoints.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 184 passed, 1490 assertions (sqlite in memory), and eight further
+            full runs all passed. One full run right after an edit had one failure that could not be reproduced in the twelve
+            runs that followed; its test name was not captured. scramble:export ran with 18 warnings, all about missing dev
+            database tables. xmllint --noout docs/*.xml passed. Not verified: role changes, which are not built.
+        </verification>
+    </entry>
+
 </log>
 

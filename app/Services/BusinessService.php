@@ -150,6 +150,28 @@ class BusinessService
      * @return \App\Models\EmployeeBusiness|null The pivot row (role cast to
      *         EmployeeBusinessEnum) or null when the user is not a member.
      */
+    /**
+     * Every member of a business with the account behind each membership, oldest first.
+     *
+     * @param Businesses $business The business whose team is listed.
+     * @return Collection<int, EmployeeBusiness> Memberships with the user loaded; empty when the business has no members.
+     */
+    public function employees(Businesses $business): Collection
+    {
+        return EmployeeBusiness::query()
+            ->with('user')
+            ->where('businesses_id', $business->id)
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Membership of a user in a business.
+     *
+     * @param User $user The account to look up.
+     * @param Businesses $business The business to look up.
+     * @return EmployeeBusiness|null The membership with its role, or null when the account is not a member.
+     */
     public function membership(User $user, Businesses $business): ?EmployeeBusiness
     {
         return EmployeeBusiness::query()
