@@ -9,6 +9,7 @@ use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminController;
@@ -88,6 +89,10 @@ Route::middleware('auth:api')->group(function (): void {
             Route::get('/products/{product}', [ProductController::class, 'show']);
             Route::patch('/products/{product}', [ProductController::class, 'update'])->middleware('throttle:5,1');
             Route::delete('/products/{product}', [ProductController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::post('/products/{product}/images', [ProductImageController::class, 'store'])
+                ->middleware(['account:business', 'throttle:10,1']);
+            Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy'])->middleware('throttle:10,1');
 
             Route::post('/products/{product}/variants', [ProductVariantController::class, 'store'])
                 ->middleware(['account:business', 'throttle:5,1']);

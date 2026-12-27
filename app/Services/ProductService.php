@@ -3,7 +3,9 @@
 namespace App\Services;
 
 use App\Enums\ProductStatusEnum;
+use App\Enums\UploadKindEnum;
 use App\Models\Businesses;
+use App\Models\ProductImage;
 use App\Models\Product;
 use App\Models\ProductOption;
 use App\Models\ProductOptionValue;
@@ -12,6 +14,8 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use App\Support\LikePattern;
 use InvalidArgumentException;
@@ -25,6 +29,11 @@ use InvalidArgumentException;
  */
 class ProductService
 {
+    public function __construct(
+        private UploadService $uploads,
+    ) {
+    }
+
     /**
      * One page of a business's own products.
      *
@@ -56,6 +65,81 @@ class ProductService
             ->with(['category', 'business', 'variants'])
             ->orderByDesc('id')
             ->paginate($perPage);
+    }
+
+    /**
+     * Attach a picture to a product and register the file in the upload list.
+     *
+     * @param Product $product Product receiving the image.
+     * @param UploadedFile $file Image already validated as jpg, png or webp.
+     * @param bool $primary Make this the primary picture; the first image is primary by default.
+     * @param int|null $uploaderId Account uploading the file.
+     * @return ProductImage The stored image row with its public path.
+     * @throws \Throwable When the file or its register row cannot be written; nothing is kept.
+     */
+    public function addImage(Product $product, UploadedFile $file, bool $primary, ?int $uploaderId): ProductImage
+    {
+        return DB::transaction(function () use ($product, $file, $primary, $uploaderId): ProductImage {
+            $isFirst = ! $product->images()->exists();
+
+            if ($primary || $isFirst) {
+                $product->images()->update(['is_primary' => false]);
+            }
+
+            $extension = $file->extension() ?: 'bin';
+            $image = $product->images()->create([
+                'path' => "products/{$product->id}/".Str::uuid7().'.'.$extension,
+                'sort_order' => (int) $product->images()->max('sort_order') + 1,
+                'is_primary' => $primary || $isFirst,
+            ]);
+
+            $this->uploads->store(
+                UploadKindEnum::ProductImage,
+                'public',
+                $image->path,
+                $file->getContent(),
+                (string) $file->getMimeType(),
+                $file->getClientOriginalName(),
+                $uploaderId,
+                $image,
+            );
+
+            return $image->refresh();
+        });
+    }
+
+    /**
+     * One image of a product.
+     *
+     * @param Product $product Owning product.
+     * @param int $imageId Image id from the path.
+     * @return ProductImage|null The image, or null when it belongs to another product.
+     */
+    public function findImage(Product $product, int $imageId): ?ProductImage
+    {
+        return $product->images()->whereKey($imageId)->first();
+    }
+
+    /**
+     * Delete an image: its file leaves the public disk and its upload row is dropped.
+     *
+     * @param ProductImage $image Image to remove.
+     * @return bool True once the row is gone.
+     * @throws \Throwable When the database delete fails.
+     */
+    public function removeImage(ProductImage $image): bool
+    {
+        return DB::transaction(function () use ($image): bool {
+            $entry = $this->uploads->findFor(UploadKindEnum::ProductImage, $image);
+
+            if ($entry !== null) {
+                $this->uploads->delete($entry);
+            } else {
+                Storage::disk('public')->delete($image->path);
+            }
+
+            return (bool) $image->delete();
+        });
     }
 
     /**

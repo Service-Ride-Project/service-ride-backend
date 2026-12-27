@@ -21,6 +21,9 @@ return [
         'unknown_category' => 'The chosen category does not exist for this business.',
         'unknown_option' => 'A variant references an option or value that this product does not have.',
         'sku_taken' => 'That product or variant SKU is already used.',
+        'image_uploaded' => 'Picture uploaded.',
+        'image_deleted' => 'Picture removed.',
+        'image_not_found' => 'Picture not found on this product.',
     ],
     'variant' => [
         'retrieved' => 'Variants retrieved.',
