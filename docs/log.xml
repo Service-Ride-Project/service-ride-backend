@@ -798,5 +798,112 @@
         <verification>php artisan test: 114 passed / 973 assertions / 0 failed (was 35 before the task), including the four pre-existing suites that had to be moved to the role enum; php artisan scramble:export succeeds with 14 warnings, all of them the absent database schema (model columns unreadable) and two array-wrapping resource hints, none affecting field names or tokens; a fresh export produces no git diff, so docs/openapi.json matches the code and OpenApiContractTest passes; php -l clean on every new and changed PHP file; xmllint --noout passes on all docs XML; the new routes appear in php artisan route:list (59 total) and every documented response carries a consumer-facing description, which is what the contract test enforces; the OpenAPI document was also served and read locally through the Scalar UI. Bugs caught by the new tests and fixed: cancel incremented the discount usage instead of releasing it, public product detail leaked inactive variants, ProductUpdateRequest array rules were not pipe-split (so a nullable|array rule became one bogus rule name), creating a product with variants left has_variant false, DiscountService create did not reload database defaults, and UserAddress could not persist coordinates. NOT verified: anything needing a provisioned database (Postgres-specific constraints, lock behaviour under real concurrency) and the email or payment-gateway side effects, which remain unimplemented by design.</verification>
     </entry>
 
+
+    <entry timestamp="2026-12-27T19:40:05+07:00" author="owner" task="clean up marketplace search and add buyer search endpoint">
+        <summary>
+            Consolidated the duplicated LIKE escaping into one helper and added public buyer search. The four
+            copies of the wildcard-escaping routine in the category, product and discount services now delegate
+            to App\Support\LikePattern, so a term of "%" or "_" matches literally everywhere. A new public
+            GET /search endpoint returns products, platform categories and shops in one grouped response. Each
+            result type is delegated to the service that owns its table, so the visibility rules stay in one place:
+            only active products appear, and categories are platform-wide only. Shops are matched by name or slug;
+            the businesses table has no visibility status, so every business is currently searchable.
+        </summary>
+        <files>
+            <file path="app/Support/LikePattern.php" change="added">Escaped contains-pattern helper.</file>
+            <file path="app/Services/SearchService.php" change="added">Orchestrates the three public searches.</file>
+            <file path="app/Services/BusinessService.php" change="modified">Added searchPublic(term, limit).</file>
+            <file path="app/Services/CategoryService.php" change="modified">Inline LIKE escaping replaced by LikePattern.</file>
+            <file path="app/Services/ProductService.php" change="modified">like() delegates to LikePattern.</file>
+            <file path="app/Services/DiscountService.php" change="modified">like() delegates to LikePattern.</file>
+            <file path="app/Http/Controllers/SearchController.php" change="added">Public search action.</file>
+            <file path="app/Http/Requests/SearchRequest.php" change="added">Term and limit validation.</file>
+            <file path="app/Http/Resources/ShopResource.php" change="added">Public shop shape.</file>
+            <file path="routes/api.php" change="modified">GET /search in the public throttled group.</file>
+            <file path="lang/en/marketplace.php" change="modified">search.results message.</file>
+            <file path="lang/id/marketplace.php" change="modified">search.results message.</file>
+            <file path="tests/Feature/MarketplaceSearchTest.php" change="added">Nine cases: grouping, shop match, hidden statuses, wildcard escaping, validation, limit.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with scramble:export; insert-only diff.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new files.</file>
+        </files>
+        <verification>
+            php -l on every new and changed PHP file; php artisan test: 123 passed, 1011 assertions (9 new search tests);
+            xmllint --noout docs/*.xml passes; scramble:export produced an insert-only diff, so existing contract entries are unchanged.
+            NOT verified: the search runs on sqlite in tests; PostgreSQL LIKE behaviour (case sensitivity) was not checked against a real database.
+        </verification>
+    </entry>
+
+
+    <entry timestamp="2026-12-27T19:52:10+07:00" author="owner" task="finish marketplace fulfilment, product images, payment-method admin; invoices and upload register; drop business logo">
+        <summary>
+            Finished the marketplace fulfilment loop and added the requested invoice and upload register. Sellers now
+            move each order slice through packed, shipped and delivered (forward only), with courier movements recorded
+            on shipped and delivered. Packing moves a paid order to processing; cancellation is refused once any slice
+            has shipped. When the last slice is delivered the order completes, each business receives its share from
+            escrow through Settlement ledger rows, and an invoice PDF is generated after commit by a queued job and filed
+            on the private invoices disk. Every stored file is registered in the new UploadList table (kind order_invoice
+            or product_image). Business product pictures can be uploaded and removed. Super admins can list, create and
+            update payment methods; methods are deactivated, not deleted. The business logo was removed from registration,
+            including the businesses.logo column in the create migration.
+        </summary>
+        <files>
+            <file path="composer.json" change="modified">Added barryvdh/laravel-dompdf ^3.1 for invoice PDFs.</file>
+            <file path="composer.lock" change="modified">Lock update for the DomPDF package.</file>
+            <file path="config/filesystems.php" change="modified">Private invoices disk at storage/app/invoices.</file>
+            <file path="app/Enums/UploadKindEnum.php" change="added">Order invoice and product image kinds.</file>
+            <file path="app/Enums/OrderShopAdvanceResultEnum.php" change="added">Ok or InvalidTransition for slice advancement.</file>
+            <file path="app/Enums/OrderShopStatusEnum.php" change="modified">next() and fromWire().</file>
+            <file path="app/Enums/FeeTypeEnum.php" change="modified">fromWire() for admin payloads.</file>
+            <file path="app/Models/UploadList.php" change="added">Register model over the UploadList table.</file>
+            <file path="app/Models/Order.php" change="modified">completed_at datetime cast.</file>
+            <file path="app/Models/OrderShop.php" change="modified">Datetime casts for packed, shipped and delivered.</file>
+            <file path="app/Models/Businesses.php" change="modified">Logo property docs removed.</file>
+            <file path="app/Services/UploadService.php" change="added">Exclusive owner of UploadList writes.</file>
+            <file path="app/Services/OrderInvoiceService.php" change="added">Renders and files the invoice PDF.</file>
+            <file path="app/Services/OrderService.php" change="modified">Business order reads, advanceShop, completion with payouts, shop-aware cancellation.</file>
+            <file path="app/Services/WalletService.php" change="modified">settle() moves escrow to a business wallet.</file>
+            <file path="app/Services/ProductService.php" change="modified">Constructor with UploadService; addImage, findImage, removeImage.</file>
+            <file path="app/Services/PaymentMethodService.php" change="modified">Admin list, find, create, update with fee token resolution.</file>
+            <file path="app/Services/BusinessService.php" change="modified">Logo removed from registration; searchPublic added earlier in this series.</file>
+            <file path="app/Jobs/GenerateOrderInvoiceJob.php" change="added">Queued invoice generation after commit.</file>
+            <file path="app/Http/Controllers/BusinessOrderController.php" change="added">Seller fulfilment endpoints.</file>
+            <file path="app/Http/Controllers/ProductImageController.php" change="added">Product picture upload and removal.</file>
+            <file path="app/Http/Controllers/SuperAdminPaymentMethodController.php" change="added">Admin payment-method endpoints.</file>
+            <file path="app/Http/Requests/BusinessOrderStatusRequest.php" change="added">Stage validation.</file>
+            <file path="app/Http/Requests/ProductImageStoreRequest.php" change="added">Image validation.</file>
+            <file path="app/Http/Requests/PaymentMethodStoreRequest.php" change="added">Payment method validation.</file>
+            <file path="app/Http/Requests/PaymentMethodUpdateRequest.php" change="added">Optional-field variant of the store rules.</file>
+            <file path="app/Http/Requests/BusinessRegisterRequest.php" change="modified">business.logo rule removed.</file>
+            <file path="app/Http/Resources/BusinessOrderShopResource.php" change="added">Seller slice view.</file>
+            <file path="app/Http/Resources/PaymentMethodResource.php" change="modified">is_active exposed.</file>
+            <file path="database/migrations/2026_12_27_124616_create_upload_list_table.php" change="added">UploadList table.</file>
+            <file path="database/migrations/2026_12_27_124617_add_completed_at_to_orders_table.php" change="added">orders.completed_at.</file>
+            <file path="database/migrations/2026_12_27_124618_add_shipping_timestamps_to_order_shops_table.php" change="added">packed_at, shipped_at, delivered_at.</file>
+            <file path="database/migrations/2026_12_25_040202_create_businesses_table.php" change="modified">logo column removed.</file>
+            <file path="resources/views/pdf/order-invoice.blade.php" change="added">Invoice template.</file>
+            <file path="routes/api.php" change="modified">Seller order, product image and super admin payment-method routes.</file>
+            <file path="lang/en/marketplace.php" change="modified">fulfilment and payment_methods messages.</file>
+            <file path="lang/id/marketplace.php" change="modified">fulfilment and payment_methods messages.</file>
+            <file path="lang/en/catalog.php" change="modified">Product image messages.</file>
+            <file path="lang/id/catalog.php" change="modified">Product image messages.</file>
+            <file path="tests/Feature/MarketplaceFulfillmentTest.php" change="added">Nine cases: stage order, completion and payouts, invoice register, cancellation boundary, scope.</file>
+            <file path="tests/Feature/ProductImageTest.php" change="added">Six cases: upload, primary, validation, delete, cross-product guard.</file>
+            <file path="tests/Feature/SuperAdminPaymentMethodTest.php" change="added">Seven cases: create, deactivate, list, role guard, validation.</file>
+            <file path="tests/Feature/WalletFlowTest.php" change="modified">Logo removed from fixture.</file>
+            <file path="tests/Feature/VerificationFlowTest.php" change="modified">Logo removed from fixture.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with scramble:export; no existing operation changed, eight paths added, logo removed from the registration schema.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for new files and the invoices disk.</file>
+            <file path="docs/memory.xml" change="modified">Decisions on escrow release, invoice storage, payment-method deactivation, logo removal and buyer search.</file>
+        </files>
+        <verification>
+            php -l on every new and changed PHP file; php artisan test: 145 passed, 1200 assertions; the new fulfilment
+            tests cover the full path from two-shop checkout to completion, payouts, and the PDF register row.
+            scramble:export regenerated; xmllint --noout docs/*.xml checked below.
+            NOT verified: PostgreSQL behaviour (tests use sqlite in memory), real queue worker execution (QUEUE_CONNECTION is sync in tests),
+            and visual layout of the invoice PDF beyond its structure and the %PDF signature.
+            Still not built: courier payouts, the wallet gateway confirmation path, and any buyer-side delivery confirmation.
+        </verification>
+    </entry>
+
 </log>
 

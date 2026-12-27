@@ -29,6 +29,8 @@
 
     <layout>
         <path value="app/Enums/" purpose="Backed enums stored in database columns; label() methods resolve from lang/en/business.php; wire() methods (added 2026-12-27 for marketplace enums) expose stable snake-case tokens in API responses while the DB keeps ints.">
+            <file name="UploadKindEnum.php" class="App\Enums\UploadKindEnum" summary="int: OrderInvoice=1, ProductImage=2; upload_list.kind."/>
+            <file name="OrderShopAdvanceResultEnum.php" class="App\Enums\OrderShopAdvanceResultEnum" summary="int: Ok=1, InvalidTransition=2; result of moving a shop slice to its next stage."/>
             <file name="UserStatusEnum.php" class="App\Enums\UserStatusEnum" summary="int: Pending=1, Verified=2, Blocked=3; governs users.status."/>
             <file name="VerificationCodeForEnum.php" class="App\Enums\VerificationCodeForEnum" summary="string: verify_email, forgot_password, change_email; purpose column of verification_code."/>
             <file name="EmployeeBusinessEnum.php" class="App\Enums\EmployeeBusinessEnum" summary="int: Owner=1, Operations=2, Mechanic=3, Driver=4, Warehouse=5; employee_business.role. Cases renamed from ALL-CAPS on 2026-12-27 because wire() snake-cases the name (OWNER produced o_w_n_e_r); warehouse is the staff role the owner calls gudang."/>
@@ -49,6 +51,10 @@
             <file name="CheckoutResultEnum.php" class="App\Enums\CheckoutResultEnum" summary="int: Ok, EmptyCart, UnknownAddress, UnavailableItem, InsufficientStock, InsufficientBalance, UnusableDiscount, UnknownCourier; OrderService checkout result (not a DB column); wire() is the marketplace.order.* lang-key suffix."/>
         </path>
 
+        <path value="app/Support/" purpose="Framework-free helpers shared across layers.">
+            <file name="LikePattern.php" class="App\Support\LikePattern" summary="contains(term) builds an escaped %term% LIKE pattern; used by every service search filter."/>
+        </path>
+        <path value="app/Models/UploadList.php" purpose="Register of stored files (table UploadList)."/>
         <path value="app/Models/" purpose="Eloquent models, one per table; no business logic beyond casts and relations.">
             <file name="User.php" class="App\Models\User" summary="Authenticatable; implements Passport OAuthenticatable + HasApiTokens; $guarded=['id']; password hashed; role cast to UserAccountRoleEnum with property-read docblocks; status is NOT enum-cast (callers compare ints); Notifiable."/>
             <file name="Businesses.php" class="App\Models\Businesses" summary="Partner business record; SoftDeletes; casts opening_hours and permit_snapshots to arrays, permit_type/status to enums."/>
@@ -76,6 +82,9 @@
         </path>
 
         <path value="app/Services/" purpose="Thin controller-model bridges: plain return values, no ValidationException or i18n strings; each owns its model's queries.">
+            <file name="UploadService.php" class="App\Services\UploadService" summary="Exclusive owner of the UploadList table: store(kind, disk, path, bytes, mime, name, uploader, uploadable) writes the file and its row; findFor, delete."/>
+            <file name="OrderInvoiceService.php" class="App\Services\OrderInvoiceService" summary="generate(order): renders the order invoice PDF with DomPDF into the invoices disk and registers it; returns the existing row when present."/>
+            <file name="SearchService.php" class="App\Services\SearchService" summary="Buyer search orchestrator: search(term, limit) returns products, platform categories and shops by delegating to ProductService, CategoryService and BusinessService; owns no table."/>
             <file name="UserService.php" class="App\Services\UserService" summary="Account writes and auth reads on users: store (no uuid column — plain create), findByEmail, verifyCredentials (silent null on any mismatch), loginGate ('blocked' before 'unverified' or null), markEmailVerified, updatePassword, changeEmail."/>
             <file name="BusinessService.php" class="App\Services\BusinessService" summary="Registration(dataUser, dataBusiness) atomically creates owner user (role = UserAccountRoleEnum::Business) + business + OWNER employee_business link + business wallet and returns the three models; employeeLink(user), findBySlug(slug) and membership(user, business) read the business side."/>
             <file name="WalletService.php" class="App\Services\WalletService" summary="Exclusive owner of wallets + wallet_transactions: ensureUserWallet (null for business accounts) / ensureBusinessWallet / escrowWallet (firstOrCreate with explicit balance), transactions paging, feeFor(method, Topup|Withdrawal enum, amount), topup (pending row, no credit), withdraw (row-locked debit of amount+fee) and purchase/refund, which move marketplace money between the buyer and the escrow wallet as a pair of Success ledger rows carrying a morph reference to the order. Money actions return a WalletActionResultEnum (Ok/Unavailable/BelowMin/AboveMax/Insufficient) for the caller to localize; record() accepts a null channel and an optional order reference."/>
@@ -91,6 +100,10 @@
         </path>
 
         <path value="app/Http/Controllers/" purpose="HTTP layer (thin; early stage).">
+            <file name="BusinessOrderController.php" class="App\Http\Controllers\BusinessOrderController" summary="Seller fulfilment: list and show order slices, PATCH status to packed, shipped or delivered."/>
+            <file name="ProductImageController.php" class="App\Http\Controllers\ProductImageController" summary="Business product picture upload (multipart, jpg/png/webp up to 2 MB) and removal."/>
+            <file name="SuperAdminPaymentMethodController.php" class="App\Http\Controllers\SuperAdminPaymentMethodController" summary="Super admin list, create and update of payment methods; deactivate instead of delete."/>
+            <file name="SearchController.php" class="App\Http\Controllers\SearchController" summary="Public GET /search: grouped product, category and shop matches; anonymous, throttled 30/min."/>
             <file name="Controller.php" class="App\Http\Controllers\Controller" summary="Empty base controller."/>
             <file name="Concerns/HandlesCatalogRequests.php" class="App\Http\Controllers\Concerns\HandlesCatalogRequests" summary="Trait shared by the catalogue and marketplace controllers: the business resolved by the route guard, per_page/bool/int query clamping, and the standard message/data/meta envelopes (200/201/404/422/500 bodies)."/>
             <file name="AuthController.php" class="App\Http\Controllers\AuthController" summary="Individual-account auth (throttle 5/min): registerUser (user + personal wallet atomically in one transaction, queues verify link, 201), loginUser (bearer JWT via PAT; unverified accounts log in with data.not_verified_email=true, blocked 403, business accounts 422), forgotPassword (neutral reply), loginUser refusing non-user account kinds with a pointer message (business accounts must use their per-slug endpoint, staff accounts the super-admin one), logout (revokes the AccessToken used for the call — v13 currentAccessToken() is Passport\AccessToken, not the Token model), resendVerificationEmail (auth: invalidates pending verify_email links then queues a fresh one; 422 when already verified)."/>
@@ -110,6 +123,10 @@
         </path>
 
         <path value="app/Http/Requests/" purpose="Form Request validation (where i18n messages live).">
+            <file name="BusinessOrderStatusRequest.php" class="App\Http\Requests\BusinessOrderStatusRequest" summary="status in packed, shipped, delivered."/>
+            <file name="ProductImageStoreRequest.php" class="App\Http\Requests\ProductImageStoreRequest" summary="image file (jpg, jpeg, png, webp; max 2 MB), optional is_primary."/>
+            <file name="PaymentMethodStoreRequest.php, PaymentMethodUpdateRequest.php" class="App\Http\Requests\PaymentMethod*Request" summary="Payment method fields; update makes every field optional."/>
+            <file name="SearchRequest.php" class="App\Http\Requests\SearchRequest" summary="Trimmed q (2 to 100 chars, required) and optional limit (1 to 20, default 5)."/>
             <file name="AuthRegisterUserRequest.php" class="App\Http\Requests\AuthRegisterUserRequest" summary="Validation rules for user registration input."/>
             <file name="BusinessRegisterRequest.php" class="App\Http\Requests\BusinessRegisterRequest" summary="Rules for POST api/business/register: owner account fields + nested business.* profile (see the generated docs/openapi.json contract)."/>
             <file name="VerificationTokenRequest.php" class="App\Http\Requests\VerificationTokenRequest" summary="token required|string|size:36; shared by verify/email, verify/check and change-email/confirm."/>
@@ -128,6 +145,8 @@
         </path>
 
         <path value="app/Http/Resources/" purpose="JsonResource classes holding the repeated response shapes so controllers stay thin.">
+            <file name="BusinessOrderShopResource.php" class="App\Http\Resources\BusinessOrderShopResource" summary="Seller view of a slice: stage, delivery address, items, courier, tracking movements."/>
+            <file name="ShopResource.php" class="App\Http\Resources\ShopResource" summary="Public shop identity: id, name, slug."/>
             <file name="UserResource.php" class="App\Http\Resources\UserResource" summary="Account identity block {id, name, email, role}; role is the UserAccountRoleEnum token so the client can pick its surface; never exposes secrets."/>
             <file name="BusinessSummaryResource.php" class="App\Http\Resources\BusinessSummaryResource" summary="Shared business block {business_id, name, slug, role} from {business, role}; role is now the wire() token (owner, warehouse, …)."/>
             <file name="LoginResource.php" class="App\Http\Resources\LoginResource" summary="Payload of both login endpoints: access_token/token_type/expires_in/not_verified_email/user, business block only when the login was business-scoped."/>
@@ -151,6 +170,7 @@
         </path>
 
         <path value="app/Jobs/" purpose="Queued jobs.">
+            <file name="GenerateOrderInvoiceJob.php" class="App\Jobs\GenerateOrderInvoiceJob" summary="Queued after commit when an order completes; renders and files its invoice."/>
             <file name="SendVerificationCodeJob.php" class="App\Jobs\SendVerificationCodeJob" summary="ShouldQueue job taking (User, VerificationCodeForEnum, ?email, ?payload): assembles and persists the VerificationCode row (uuid7 = magic-link token, 24h expiry for verify_email/change_email, 60min for forgot_password, payload holds the new address for change_email) then sends VerificationCodeMail."/>
             <file name="SendBusinessWelcomeJob.php" class="App\Jobs\SendBusinessWelcomeJob" summary="ShouldQueue job taking (Businesses, User) that mails BusinessWelcomeMail; dispatched by VerificationController@verifyEmail once a business OWNER verifies their email."/>
         </path>
@@ -206,6 +226,7 @@
         </path>
 
         <path value="resources/views/" purpose="Blade views.">
+            <file name="pdf/order-invoice.blade.php" class="view pdf.order-invoice" summary="Invoice layout rendered by DomPDF for completed orders."/>
             <file name="welcome.blade.php" summary="Default landing page."/>
             <file name="emails/verification-code.blade.php" summary="Verification email template: magic-link CTA button per purpose (no OTP code since 2026-12-27); inline styles only (user rule)."/>
             <file name="emails/business-welcome.blade.php" summary="Business registration success email: access URL button ({frontend}/business/{slug}/login) + permit verification checklist from BusinessPermitTypeEnum; inline styles only (user rule)."/>
@@ -225,6 +246,7 @@
         <path value="public/" purpose="Web entry point (index.php), favicon, robots.txt, logo_square.avif."/>
 
         <path value="storage/" purpose="Runtime storage; OAuth key pairs live here (gitignored via /storage/*.key)."/>
+            <file name="app/invoices/" class="disk invoices" summary="Private invoice PDFs (storage/app/invoices), written by OrderInvoiceService; ignored by git through storage/app/.gitignore."/>
 
         <path value="docs/" purpose="Project documentation maintained by the assistant (see AGENTS.md Documentation System).">
             <file name="log.xml" summary="Append-only change journal; one entry per code-changing task."/>
