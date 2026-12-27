@@ -185,6 +185,7 @@
             <file name="memory.xml" summary="Durable decisions, standing rules, glossary, environment facts, current state."/>
             <file name="architecture.xml" summary="This map: folders, files, purposes, stack."/>
             <file name="api.xml" status="implemented" summary="Consumer-facing API contract in the spirit of OpenAPI/Swagger: typed fields, client-friendly constraints, example body per response status; free of backend internals because it will be moved to the frontend repository once complete. Format in AGENTS.md."/>
+            <file name="tasks.xml" status="local only (gitignored)" summary="Owner's instruction backlog: versioned work items with done true/false; the assistant reads it before every task and acts on open items. Never committed, so its content is not part of the repository record."/>
         </path>
 
         <path value="tests/" purpose="PHPUnit suites.">

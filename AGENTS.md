@@ -43,7 +43,7 @@
 
 ## Documentation System
 
-Four XML files in `docs/` are maintained by the AI assistant as living project memory:
+Four XML files in `docs/` are maintained by the AI assistant as living project memory. A fifth, `docs/tasks.xml`, is owned by the human and kept out of the repository:
 
 | File | Purpose | Update trigger |
 |---|---|---|
@@ -51,6 +51,7 @@ Four XML files in `docs/` are maintained by the AI assistant as living project m
 | `docs/memory.xml` | Durable decisions, the user's standing rules, glossary, environment facts, current state. | Whenever the user states a rule, preference, or decision that should survive the session, record it immediately so they never repeat it. Mark superseded entries instead of deleting. |
 | `docs/architecture.xml` | Folder/file inventory with one-line purposes and stack summary. | **Mandatory**: whenever a file or folder is added, removed, renamed, or changes role. |
 | `docs/api.xml` | Frontend-facing API contract: one `<endpoint>` per route with method, path, auth, request fields + rules, and every response status with its meaning — strictly what an API consumer can observe; no backend internals. | **Mandatory**: whenever an API route is added, changed, or removed. Created 2026-12-26 together with the first endpoint (`business-register`); update in place on later changes. |
+| `docs/tasks.xml` | Owner's instruction backlog: long-form, versioned work items (`<item>` with `version`, `done="true"/"false"`, `doneDate`, and a `<revision>` history per item) — the place the human writes detailed instructions so they never have to repeat them in chat. | **Mandatory read**: before starting work, read the file and act on every `done="false"` item in document order. On delivery flip `done` to `"true"`, set `doneDate`, bump `version`, and append a `<revision>`; never delete or rewrite an item. Gitignored (local only): never commit it, and its content is not a repo deliverable. |
 
 ### docs/api.xml entry format
 

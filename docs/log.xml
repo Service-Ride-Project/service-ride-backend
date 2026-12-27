@@ -639,4 +639,25 @@
         <verification>git log -15 with author and committer fields confirms the current window already carries 4 Qwen-Coder-authored commits, so the next commits are owner-only until it slides; no commit was created by this task.</verification>
     </entry>
 
+<entry timestamp="2026-12-27T19:45:00+07:00" author="owner" task="add local owner instruction backlog docs/tasks.xml">
+        <summary>
+            New private file where the owner writes long-form, detailed work instructions so the
+            assistant reads them from disk instead of receiving them in chat. Format: a root
+            instructions element carrying spec and version attributes, holding versioned item elements
+            with created/updated dates, a done flag (true or false), a summary, free-text detail,
+            verifiable acceptance points, and a revision history per item. Rules: open items are acted
+            on in document order; items are never deleted or rewritten, only closed with doneDate and a
+            new version plus revision line. The file is gitignored on purpose, so it is registered in
+            AGENTS.md as a mandatory read rather than as committed project memory, and the seeded item
+            is a template, not work.
+        </summary>
+        <changes>
+            <change action="create" path="docs/tasks.xml" reason="Instruction backlog skeleton with the usage rules in the header comment and one template item."/>
+            <change action="edit" path=".gitignore" reason="Ignore /docs/tasks.xml so the private backlog never enters the repository."/>
+            <change action="edit" path="AGENTS.md" reason="Documentation System intro now names a fifth owner-owned file and the table registers docs/tasks.xml with its read-and-close triggers."/>
+            <change action="edit" path="docs/architecture.xml" reason="docs/ inventory lists tasks.xml flagged as local only, gitignored."/>
+        </changes>
+        <verification>xmllint --noout passes on docs/tasks.xml, docs/architecture.xml and docs/log.xml; git check-ignore -v reports the .gitignore rule matching docs/tasks.xml, and git status shows the file absent from the working-tree listing.</verification>
+    </entry>
+
 </log>
