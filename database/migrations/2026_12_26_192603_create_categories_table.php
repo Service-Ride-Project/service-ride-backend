@@ -10,10 +10,13 @@ return new class extends Migration
     {
         Schema::create('categories', function (Blueprint $table) {
             $table->id();
+            // Null = platform-wide category, visible to every business; set = owned by that business.
+            $table->foreignId('business_id')->nullable()->constrained('businesses');
             $table->string('name');
             $table->string('slug')->unique();
             $table->longText('description')->nullable();
             $table->foreignId('parent_id')->nullable()->constrained('categories');
+            $table->index(['business_id', 'parent_id']);
             $table->timestamps();
         });
     }

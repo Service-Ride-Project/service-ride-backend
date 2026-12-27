@@ -14,6 +14,11 @@ class Category extends Model
         'updated_at',
     ];
 
+    public function business(): BelongsTo
+    {
+        return $this->belongsTo(Businesses::class);
+    }
+
     public function parent(): BelongsTo
     {
         return $this->belongsTo(self::class, 'parent_id');

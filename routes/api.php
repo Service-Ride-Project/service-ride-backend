@@ -2,7 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BusinessController;
+use App\Http\Controllers\CategoryController;
+use App\Http\Controllers\DiscountController;
 use App\Http\Controllers\PaymentMethodController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\WalletController;
@@ -47,6 +51,41 @@ Route::middleware('auth:api')->group(function (): void {
             Route::get('/wallet/transactions', [WalletController::class, 'businessTransactions']);
             Route::post('/wallet/topup', [WalletController::class, 'businessTopup'])->middleware('throttle:5,1');
             Route::post('/wallet/withdraw', [WalletController::class, 'businessWithdraw'])->middleware('throttle:5,1');
+        });
+
+    // Business catalog. business.staff resolves the slug (404 unknown) and
+    // requires an OWNER or WAREHOUSE membership (403 otherwise); Service Ride
+    // staff accounts pass for moderation. The create routes additionally require
+    // a business account so new rows always belong to a real business.
+    Route::prefix('business/{slug}')
+        ->where(['slug' => '[A-Za-z0-9\-]+'])
+        ->middleware('business.staff')
+        ->group(function (): void {
+            Route::get('/categories', [CategoryController::class, 'index']);
+            Route::post('/categories', [CategoryController::class, 'store'])
+                ->middleware(['account:business', 'throttle:5,1']);
+            Route::get('/categories/{category}', [CategoryController::class, 'show']);
+            Route::patch('/categories/{category}', [CategoryController::class, 'update'])->middleware('throttle:5,1');
+            Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::get('/products', [ProductController::class, 'index']);
+            Route::post('/products', [ProductController::class, 'store'])
+                ->middleware(['account:business', 'throttle:5,1']);
+            Route::get('/products/{product}', [ProductController::class, 'show']);
+            Route::patch('/products/{product}', [ProductController::class, 'update'])->middleware('throttle:5,1');
+            Route::delete('/products/{product}', [ProductController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::post('/products/{product}/variants', [ProductVariantController::class, 'store'])
+                ->middleware(['account:business', 'throttle:5,1']);
+            Route::patch('/products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])->middleware('throttle:5,1');
+            Route::delete('/products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::get('/discounts', [DiscountController::class, 'index']);
+            Route::post('/discounts', [DiscountController::class, 'store'])
+                ->middleware(['account:business', 'throttle:5,1']);
+            Route::get('/discounts/{discount}', [DiscountController::class, 'show']);
+            Route::patch('/discounts/{discount}', [DiscountController::class, 'update'])->middleware('throttle:5,1');
+            Route::delete('/discounts/{discount}', [DiscountController::class, 'destroy'])->middleware('throttle:5,1');
         });
 
     Route::get('/user', function (Request $request) {
