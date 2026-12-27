@@ -257,6 +257,6 @@ class AuthFlowTest extends TestCase
         $this->withHeaders(['Authorization' => 'Bearer ' . $other])
             ->getJson('/api/user')
             ->assertStatus(200)
-            ->assertJsonPath('id', $user->id);
+            ->assertJsonPath('data.id', $user->id);
     }
 }

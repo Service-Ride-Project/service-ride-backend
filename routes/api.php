@@ -17,6 +17,7 @@ use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminOrderController;
+use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\SuperAdminPaymentMethodController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\WalletController;
@@ -147,7 +148,6 @@ Route::middleware('auth:api')->group(function (): void {
             });
     });
 
-    Route::get('/user', function (Request $request) {
-        return $request->user();
-    });
+    Route::get('/user', [UserProfileController::class, 'show']);
+    Route::patch('/user', [UserProfileController::class, 'update'])->middleware('throttle:10,1');
 });

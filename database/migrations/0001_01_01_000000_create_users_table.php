@@ -18,7 +18,8 @@ return new class extends Migration {
             $table->string('email')->unique();
             $table->string('profile')->nullable();
             $table->date('birthday')->nullable();
-            $table->enum('gender', ['male', 'female'])->nullable();
+            // App\Enums\GenderEnum (int-backed): 1 male | 2 female.
+            $table->unsignedTinyInteger('gender')->nullable();
             $table->unsignedTinyInteger('status')->default(UserStatusEnum::Pending->value);
             // Account kind: 1 = User, 2 = Business, 3 = SuperAdmin (App\Enums\UserAccountRoleEnum).
             $table->unsignedTinyInteger('role')->default(UserAccountRoleEnum::User->value);

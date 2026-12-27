@@ -1166,5 +1166,37 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T05:30:00+07:00" author="assistant" task="add profile read and update endpoints for the signed-in account">
+        <summary>
+            GET /api/user returns the standard response with the profile fields (birthday, gender, email verification state)
+            instead of the raw account model, and is now documented. PATCH /api/user changes the name, birthday and gender;
+            email and role cannot be changed there. Gender moves from a database enum string to an int-backed enum, with the
+            users table migration edited in place as in earlier changes (existing dev databases need migrate:fresh).
+        </summary>
+        <files>
+            <file path="app/Enums/GenderEnum.php" change="added">Male and Female, int-backed with wire tokens.</file>
+            <file path="app/Models/User.php" change="modified">Casts for birthday and gender.</file>
+            <file path="database/migrations/0001_01_01_000000_create_users_table.php" change="modified">gender stored as an int with the mapping in a comment.</file>
+            <file path="app/Http/Resources/UserResource.php" change="modified">Adds birthday, gender and is_email_verified.</file>
+            <file path="app/Services/UserService.php" change="modified">updateProfile applies only the fields sent.</file>
+            <file path="app/Http/Requests/UserProfileUpdateRequest.php" change="added">Validation for name, birthday and gender.</file>
+            <file path="app/Http/Controllers/UserProfileController.php" change="added">GET and PATCH /api/user.</file>
+            <file path="routes/api.php" change="modified">GET /user moves from the closure to the controller; PATCH /user added.</file>
+            <file path="lang/en/user.php" change="added">Profile message keys.</file>
+            <file path="lang/id/user.php" change="added">Profile message keys in Indonesian.</file>
+            <file path="tests/Feature/UserProfileTest.php" change="added">Profile read and update tests.</file>
+            <file path="tests/Feature/AuthFlowTest.php" change="modified">Logout test reads the user id from the response envelope.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with GET and PATCH /user.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new enum, controller, request and test.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the profile endpoints.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 174 passed, 1420 assertions (sqlite in memory). scramble:export
+            ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml passed. Not verified: the
+            change of GET /user from the raw model to the envelope against any frontend that read the old shape.
+        </verification>
+    </entry>
+
 </log>
 

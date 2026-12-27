@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\GenderEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
@@ -103,6 +104,36 @@ class UserService
         if ((int) $user->status === UserStatusEnum::Pending->value) {
             $user->status = UserStatusEnum::Verified->value;
         }
+        $user->save();
+
+        return $user;
+    }
+
+    /**
+     * Updates the editable profile fields of an account. Email and role are
+     * never changed here.
+     *
+     * @param User $user The account to update.
+     * @param array{name?: string, birthday?: string|null, gender?: string|null} $changes
+     *        Only the keys present are applied. name is a non-empty string up to 255
+     *        characters; birthday is a YYYY-MM-DD date or null to clear it; gender is
+     *        male, female or null to clear it. An unknown gender token is stored as null.
+     * @return User The same saved instance.
+     */
+    public function updateProfile(User $user, array $changes): User
+    {
+        if (array_key_exists('name', $changes)) {
+            $user->name = $changes['name'];
+        }
+
+        if (array_key_exists('birthday', $changes)) {
+            $user->birthday = $changes['birthday'];
+        }
+
+        if (array_key_exists('gender', $changes)) {
+            $user->gender = $changes['gender'] === null ? null : GenderEnum::fromWire($changes['gender']);
+        }
+
         $user->save();
 
         return $user;

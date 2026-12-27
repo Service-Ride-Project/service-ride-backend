@@ -16,25 +16,6 @@
         }
     ],
     "paths": {
-        "/user": {
-            "get": {
-                "responses": {
-                    "200": {
-                        "description": "`User`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/User"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            }
-        },
         "/register": {
             "post": {
                 "operationId": "auth.registerUser",
@@ -6427,6 +6408,132 @@
                 }
             }
         },
+        "/user": {
+            "get": {
+                "operationId": "userProfile.show",
+                "summary": "Return the signed-in account, including profile fields and role",
+                "tags": [
+                    "UserProfile"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The signed-in account with its name, email, role, birthday, gender and verification state.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "userProfile.update",
+                "summary": "Update the signed-in account's name, birthday or gender. Only the fields sent are changed",
+                "tags": [
+                    "UserProfile"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserProfileUpdateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The profile was updated; the account is returned with the new values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded: 10 requests per minute per IP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "description": "A field is invalid: the name is empty, the birthday is not a past date, or the gender is not male or female.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/wallet": {
             "get": {
                 "operationId": "wallet.show",
@@ -7855,13 +7962,31 @@
                             },
                             "role": {
                                 "type": "string"
+                            },
+                            "birthday": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "gender": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "is_email_verified": {
+                                "type": "boolean"
                             }
                         },
                         "required": [
                             "id",
                             "name",
                             "email",
-                            "role"
+                            "role",
+                            "birthday",
+                            "gender",
+                            "is_email_verified"
                         ]
                     },
                     "businesses": {
@@ -9123,75 +9248,6 @@
                 ],
                 "title": "ShopResource"
             },
-            "User": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "profile": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "birthday": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "gender": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "status": {
-                        "type": "integer"
-                    },
-                    "email_verified_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "created_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "updated_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "email",
-                    "profile",
-                    "birthday",
-                    "gender",
-                    "status",
-                    "email_verified_at",
-                    "created_at",
-                    "updated_at"
-                ],
-                "title": "User"
-            },
             "UserAddressResource": {
                 "type": "object",
                 "properties": {
@@ -9314,6 +9370,77 @@
                     }
                 },
                 "title": "UserAddressUpdateRequest"
+            },
+            "UserProfileUpdateRequest": {
+                "type": "object",
+                "description": "Editable profile fields. Email and role are intentionally absent: an email\ncannot change, and role is assigned by the platform.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "birthday": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "gender": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "male",
+                            "female",
+                            null
+                        ]
+                    }
+                },
+                "title": "UserProfileUpdateRequest"
+            },
+            "UserResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "birthday": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "gender": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_email_verified": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role",
+                    "birthday",
+                    "gender",
+                    "is_email_verified"
+                ],
+                "title": "UserResource"
             },
             "VerifyEmailResource": {
                 "type": "object",
