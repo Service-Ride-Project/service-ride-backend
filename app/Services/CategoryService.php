@@ -39,6 +39,29 @@ class CategoryService
     }
 
     /**
+     * One page of publicly listed categories.
+     *
+     * @param int|null $businessId When given, that business's own categories are
+     *        included alongside the platform-wide ones.
+     * @param int|null $parentId Filter to children of this category, or null for all.
+     * @param string|null $search Case-insensitive name/slug fragment.
+     * @param int $perPage Rows per page.
+     * @return LengthAwarePaginator Category page ordered by id.
+     */
+    public function pagePublic(?int $businessId, ?int $parentId, ?string $search, int $perPage): LengthAwarePaginator
+    {
+        return Category::query()
+            ->where(fn ($scope) => $scope->whereNull('business_id')->when($businessId !== null, fn ($inner) => $inner->orWhere('business_id', $businessId)))
+            ->when($parentId !== null, fn ($query) => $query->where('parent_id', $parentId))
+            ->when($search !== null && $search !== '', function ($query) use ($search): void {
+                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $query->where(fn ($scope) => $scope->where('name', 'like', $like)->orWhere('slug', 'like', $like));
+            })
+            ->orderBy('id')
+            ->paginate($perPage);
+    }
+
+    /**
      * A category the business may act on: its own or a platform-wide one.
      *
      * @param int $id Category id.

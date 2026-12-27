@@ -83,11 +83,23 @@ class ProductService
      */
     public function findBySlug(string $slug): ?Product
     {
-        return Product::query()
-            ->with(['images', 'options.values', 'activeVariants.values', 'category', 'business'])
+        $product = Product::query()
+            ->with(['images', 'options.values', 'category', 'business'])
             ->where('slug', $slug)
             ->where('status', ProductStatusEnum::Active)
             ->first();
+
+        if ($product === null) {
+            return null;
+        }
+
+        // Buyers only ever see variants that are still for sale.
+        $product->setRelation(
+            'variants',
+            $product->variants()->with('values.option')->where('is_active', true)->orderBy('id')->get(),
+        );
+
+        return $product;
     }
 
     /**
