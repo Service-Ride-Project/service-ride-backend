@@ -10,6 +10,7 @@ use App\Http\Controllers\OrderController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductVariantController;
+use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\VerificationController;
@@ -39,6 +40,7 @@ Route::middleware('throttle:30,1')->group(function (): void {
     Route::get('/products', [CatalogController::class, 'products']);
     Route::get('/products/{slug}', [CatalogController::class, 'product'])->where('slug', '[A-Za-z0-9\-]+');
     Route::get('/couriers', [CatalogController::class, 'couriers']);
+    Route::get('/search', [SearchController::class, 'search']);
 });
 
 // Authenticated (bearer token required; unverified accounts may still call).

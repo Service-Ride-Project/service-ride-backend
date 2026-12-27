@@ -7,6 +7,8 @@ use App\Enums\UserAccountRoleEnum;
 use App\Models\Businesses;
 use App\Models\EmployeeBusiness;
 use App\Models\User;
+use App\Support\LikePattern;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -122,6 +124,25 @@ class BusinessService
     {
         return Businesses::query()->where('slug', $slug)->first();
     }
+
+    /**
+     * Businesses whose name or slug contains the term, for public search.
+     *
+     * @param string $term Non-empty search text; wildcards are matched literally.
+     * @param int $limit Maximum rows returned, at least 1.
+     * @return Collection<int, Businesses> Matches ordered by name, possibly empty.
+     */
+    public function searchPublic(string $term, int $limit): Collection
+    {
+        $like = LikePattern::contains($term);
+
+        return Businesses::query()
+            ->where(fn ($scope) => $scope->where('name', 'like', $like)->orWhere('slug', 'like', $like))
+            ->orderBy('name')
+            ->limit($limit)
+            ->get();
+    }
+
 
     /**
      * The membership link between a user and one specific business.

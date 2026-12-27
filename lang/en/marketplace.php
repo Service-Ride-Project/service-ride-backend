@@ -2,6 +2,9 @@
 
 return [
     'failed' => 'The operation failed. Please try again.',
+    'search' => [
+        'results' => 'Search results retrieved.',
+    ],
     'browse' => [
         'categories' => 'Categories retrieved.',
         'products' => 'Products retrieved.',

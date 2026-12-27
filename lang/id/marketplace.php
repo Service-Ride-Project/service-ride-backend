@@ -2,6 +2,9 @@
 
 return [
     'failed' => 'Aksi gagal. Silakan coba lagi.',
+    'search' => [
+        'results' => 'Hasil pencarian berhasil diambil.',
+    ],
     'browse' => [
         'categories' => 'Kategori berhasil diambil.',
         'products' => 'Produk berhasil diambil.',
