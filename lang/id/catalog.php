@@ -21,6 +21,9 @@ return [
         'unknown_category' => 'Kategori yang dipilih tidak tersedia untuk bisnis ini.',
         'unknown_option' => 'Ada varian yang merujuk opsi atau nilai yang tidak dimiliki produk ini.',
         'sku_taken' => 'SKU produk atau varian tersebut sudah dipakai.',
+        'image_uploaded' => 'Foto berhasil diunggah.',
+        'image_deleted' => 'Foto berhasil dihapus.',
+        'image_not_found' => 'Foto tidak ditemukan pada produk ini.',
     ],
     'variant' => [
         'retrieved' => 'Varian berhasil diambil.',

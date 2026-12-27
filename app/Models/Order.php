@@ -48,6 +48,7 @@ class Order extends Model
             'discount_total' => 'decimal:2',
             'grand_total' => 'decimal:2',
             'paid_at' => 'datetime',
+            'completed_at' => 'datetime',
             'cancelled_at' => 'datetime',
         ];
     }

@@ -52,6 +52,9 @@ class OrderShop extends Model
             'status' => OrderShopStatusEnum::class,
             'shipping_cost' => 'decimal:2',
             'shipping_distance' => 'decimal:2',
+            'packed_at' => 'datetime',
+            'shipped_at' => 'datetime',
+            'delivered_at' => 'datetime',
         ];
     }
 }

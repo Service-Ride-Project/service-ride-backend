@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Businesses;
 use App\Models\Category;
+use App\Support\LikePattern;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
@@ -31,7 +32,7 @@ class CategoryService
             ->where(fn ($scope) => $scope->whereNull('business_id')->orWhere('business_id', $business->id))
             ->when($parentId !== null, fn ($query) => $query->where('parent_id', $parentId))
             ->when($search !== null && $search !== '', function ($query) use ($search): void {
-                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $like = LikePattern::contains($search);
                 $query->where(fn ($scope) => $scope->where('name', 'like', $like)->orWhere('slug', 'like', $like));
             })
             ->orderBy('id')
@@ -54,7 +55,7 @@ class CategoryService
             ->where(fn ($scope) => $scope->whereNull('business_id')->when($businessId !== null, fn ($inner) => $inner->orWhere('business_id', $businessId)))
             ->when($parentId !== null, fn ($query) => $query->where('parent_id', $parentId))
             ->when($search !== null && $search !== '', function ($query) use ($search): void {
-                $like = '%'.str_replace(['%', '_'], ['\%', '\_'], $search).'%';
+                $like = LikePattern::contains($search);
                 $query->where(fn ($scope) => $scope->where('name', 'like', $like)->orWhere('slug', 'like', $like));
             })
             ->orderBy('id')

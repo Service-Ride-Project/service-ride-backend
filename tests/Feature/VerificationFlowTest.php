@@ -190,7 +190,6 @@ class VerificationFlowTest extends TestCase
             'business' => [
                 'name' => 'Bengkit Berkah',
                 'desc' => null,
-                'logo' => null,
                 'province_id' => 1,
                 'city_id' => 2,
                 'full_address' => 'Jl. Merdeka 1',
