@@ -16,25 +16,6 @@
         }
     ],
     "paths": {
-        "/user": {
-            "get": {
-                "responses": {
-                    "200": {
-                        "description": "`User`",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/User"
-                                }
-                            }
-                        }
-                    },
-                    "401": {
-                        "$ref": "#/components/responses/AuthenticationException"
-                    }
-                }
-            }
-        },
         "/register": {
             "post": {
                 "operationId": "auth.registerUser",
@@ -291,7 +272,7 @@
         "/business/register": {
             "post": {
                 "operationId": "business.register",
-                "summary": "Register a business partner: create the owner user account, the\nbusiness profile, and the OWNER employee link in one atomic service\ncall. Input is fully validated by BusinessRegisterRequest before this\nmethod runs; any persistence failure is caught, logged, and answered\nwith a generic 500 \u2014 no exception reaches the router and no partial\nrecords remain (the service transaction rolls back)",
+                "summary": "Register a business partner: create the owner user account, the\nbusiness profile, and the owner's business link in one atomic service\ncall. Input is fully validated by BusinessRegisterRequest before this\nmethod runs; any persistence failure is caught, logged, and answered\nwith a generic 500 \u2014 no exception reaches the router and no partial\nrecords remain (the service transaction rolls back)",
                 "tags": [
                     "Business"
                 ],
@@ -307,7 +288,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Owner account, business profile and OWNER membership created in one transaction; the owner receives a verification code by email.",
+                        "description": "Owner account and business profile created in one transaction; the owner receives a verification code by email.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -369,6 +350,202 @@
                     }
                 },
                 "security": []
+            }
+        },
+        "/business/{slug}/me": {
+            "get": {
+                "operationId": "businessEmployee.me",
+                "summary": "Return the signed-in account's role in the business",
+                "tags": [
+                    "BusinessEmployee"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "description": "Business slug from the path.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The business and the signed-in account's role in it. The role is null for platform staff, who are not members.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "object",
+                                            "properties": {
+                                                "business": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "slug": {
+                                                            "type": "string"
+                                                        },
+                                                        "name": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "slug",
+                                                        "name"
+                                                    ]
+                                                },
+                                                "role": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ]
+                                                }
+                                            },
+                                            "required": [
+                                                "business",
+                                                "role"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "The account is not a member of this business. Also returned when the account is blocked or its email address is not verified yet; verify the email address with the email verification endpoints first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No business with that slug exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            }
+        },
+        "/business/{slug}/employees": {
+            "get": {
+                "operationId": "businessEmployee.index",
+                "summary": "List the members of the business with their roles. Owner only; platform staff may also view it",
+                "tags": [
+                    "BusinessEmployee"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "description": "Business slug from the path.",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Every member of the business with the user and the role inside the business.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/components/schemas/EmployeeResource"
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Only the business owner can view the team list. Also returned when the account is blocked or its email address is not verified yet; verify the email address with the email verification endpoints first.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "No business with that slug exists.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
             }
         },
         "/business/{slug}/orders": {
@@ -6427,6 +6604,243 @@
                 }
             }
         },
+        "/user": {
+            "get": {
+                "operationId": "userProfile.show",
+                "summary": "Return the signed-in account, including profile fields and role",
+                "tags": [
+                    "UserProfile"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "The signed-in account with its name, email, role, birthday, gender and verification state.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "userProfile.update",
+                "summary": "Update the signed-in account's name, birthday or gender. Only the fields sent are changed",
+                "tags": [
+                    "UserProfile"
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserProfileUpdateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The profile was updated; the account is returned with the new values.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded: 10 requests per minute per IP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "description": "A field is invalid: the name is empty, the birthday is not a past date, or the gender is not male or female.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/user/profile-photo": {
+            "post": {
+                "operationId": "userProfile.photo",
+                "summary": "Replace the signed-in account's profile photo",
+                "tags": [
+                    "UserProfile"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserProfilePhotoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The photo was stored and the account now points to it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error; the previous photo is kept. Safe to retry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded: 5 requests per minute per IP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "description": "The file is missing, not a jpg, png or webp image, or larger than 2 MB.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/wallet": {
             "get": {
                 "operationId": "wallet.show",
@@ -7811,6 +8225,39 @@
                 ],
                 "title": "EmailVerificationConfirmRequest"
             },
+            "EmployeeResource": {
+                "type": "object",
+                "properties": {
+                    "user_id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "user",
+                            "super_admin",
+                            "business.owner",
+                            "business.operations",
+                            "business.mechanic",
+                            "business.driver",
+                            "business.warehouse"
+                        ]
+                    }
+                },
+                "required": [
+                    "user_id",
+                    "name",
+                    "email",
+                    "role"
+                ],
+                "title": "EmployeeResource"
+            },
             "ForgotPasswordRequest": {
                 "type": "object",
                 "properties": {
@@ -7854,14 +8301,45 @@
                                 "type": "string"
                             },
                             "role": {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                    "user",
+                                    "super_admin",
+                                    "business.owner",
+                                    "business.operations",
+                                    "business.mechanic",
+                                    "business.driver",
+                                    "business.warehouse"
+                                ]
+                            },
+                            "birthday": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "gender": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "is_email_verified": {
+                                "type": "boolean"
+                            },
+                            "profile_url": {
+                                "type": "null"
                             }
                         },
                         "required": [
                             "id",
                             "name",
                             "email",
-                            "role"
+                            "role",
+                            "birthday",
+                            "gender",
+                            "is_email_verified",
+                            "profile_url"
                         ]
                     },
                     "businesses": {
@@ -9123,75 +9601,6 @@
                 ],
                 "title": "ShopResource"
             },
-            "User": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "integer"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "email": {
-                        "type": "string"
-                    },
-                    "profile": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "birthday": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "gender": {
-                        "type": [
-                            "string",
-                            "null"
-                        ]
-                    },
-                    "status": {
-                        "type": "integer"
-                    },
-                    "email_verified_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "created_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    },
-                    "updated_at": {
-                        "type": [
-                            "string",
-                            "null"
-                        ],
-                        "format": "date-time"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "email",
-                    "profile",
-                    "birthday",
-                    "gender",
-                    "status",
-                    "email_verified_at",
-                    "created_at",
-                    "updated_at"
-                ],
-                "title": "User"
-            },
             "UserAddressResource": {
                 "type": "object",
                 "properties": {
@@ -9314,6 +9723,106 @@
                     }
                 },
                 "title": "UserAddressUpdateRequest"
+            },
+            "UserProfilePhotoRequest": {
+                "type": "object",
+                "description": "Format guards for a profile photo: a jpg, png or webp file up to 2 MB.",
+                "properties": {
+                    "image": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 2048 kilobytes."
+                    }
+                },
+                "required": [
+                    "image"
+                ],
+                "title": "UserProfilePhotoRequest"
+            },
+            "UserProfileUpdateRequest": {
+                "type": "object",
+                "description": "Editable profile fields. Email and role are intentionally absent: an email\ncannot change, and role is assigned by the platform.",
+                "properties": {
+                    "name": {
+                        "type": "string",
+                        "maxLength": 255
+                    },
+                    "birthday": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time"
+                    },
+                    "gender": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "enum": [
+                            "male",
+                            "female",
+                            null
+                        ]
+                    }
+                },
+                "title": "UserProfileUpdateRequest"
+            },
+            "UserResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string",
+                        "enum": [
+                            "user",
+                            "super_admin",
+                            "business.owner",
+                            "business.operations",
+                            "business.mechanic",
+                            "business.driver",
+                            "business.warehouse"
+                        ]
+                    },
+                    "birthday": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "gender": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "is_email_verified": {
+                        "type": "boolean"
+                    },
+                    "profile_url": {
+                        "type": "null"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "email",
+                    "role",
+                    "birthday",
+                    "gender",
+                    "is_email_verified",
+                    "profile_url"
+                ],
+                "title": "UserResource"
             },
             "VerifyEmailResource": {
                 "type": "object",

@@ -2,12 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\ProductStatusEnum;
 use App\Enums\UploadKindEnum;
 use App\Models\Businesses;
 use App\Models\Category;
-use App\Models\EmployeeBusiness;
 use App\Models\Product;
 use App\Models\ProductImage;
 use App\Models\UploadList;
@@ -62,8 +61,8 @@ class ProductImageTest extends TestCase
             'has_variant' => false,
         ]);
 
-        $owner = User::factory()->business()->create();
-        EmployeeBusiness::create(['user_id' => $owner->id, 'businesses_id' => $this->business->id, 'role' => EmployeeBusinessEnum::Owner]);
+        $owner = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $owner->update(['business_id' => $this->business->id, 'role' => UserRoleEnum::BusinessOwner]);
 
         $this->app['auth']->forgetGuards();
         $this->ownerHeaders = ['Authorization' => 'Bearer '.$owner->createToken('api')->accessToken];

@@ -1166,5 +1166,142 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T05:30:00+07:00" author="assistant" task="add profile read and update endpoints for the signed-in account">
+        <summary>
+            GET /api/user returns the standard response with the profile fields (birthday, gender, email verification state)
+            instead of the raw account model, and is now documented. PATCH /api/user changes the name, birthday and gender;
+            email and role cannot be changed there. Gender moves from a database enum string to an int-backed enum, with the
+            users table migration edited in place as in earlier changes (existing dev databases need migrate:fresh).
+        </summary>
+        <files>
+            <file path="app/Enums/GenderEnum.php" change="added">Male and Female, int-backed with wire tokens.</file>
+            <file path="app/Models/User.php" change="modified">Casts for birthday and gender.</file>
+            <file path="database/migrations/0001_01_01_000000_create_users_table.php" change="modified">gender stored as an int with the mapping in a comment.</file>
+            <file path="app/Http/Resources/UserResource.php" change="modified">Adds birthday, gender and is_email_verified.</file>
+            <file path="app/Services/UserService.php" change="modified">updateProfile applies only the fields sent.</file>
+            <file path="app/Http/Requests/UserProfileUpdateRequest.php" change="added">Validation for name, birthday and gender.</file>
+            <file path="app/Http/Controllers/UserProfileController.php" change="added">GET and PATCH /api/user.</file>
+            <file path="routes/api.php" change="modified">GET /user moves from the closure to the controller; PATCH /user added.</file>
+            <file path="lang/en/user.php" change="added">Profile message keys.</file>
+            <file path="lang/id/user.php" change="added">Profile message keys in Indonesian.</file>
+            <file path="tests/Feature/UserProfileTest.php" change="added">Profile read and update tests.</file>
+            <file path="tests/Feature/AuthFlowTest.php" change="modified">Logout test reads the user id from the response envelope.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with GET and PATCH /user.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new enum, controller, request and test.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the profile endpoints.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 174 passed, 1420 assertions (sqlite in memory). scramble:export
+            ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml passed. Not verified: the
+            change of GET /user from the raw model to the envelope against any frontend that read the old shape.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T06:30:00+07:00" author="assistant" task="add profile photo upload for the signed-in account">
+        <summary>
+            POST /api/user/profile-photo stores a jpg, png or webp image up to 2 MB as the account's profile picture. The file
+            goes to the public disk, is registered in the upload list, and replaces the previous picture, which is deleted.
+            The account response includes profile_url, or null when there is no picture. Storage or registration failures
+            leave the previous picture in place and return a translated error.
+        </summary>
+        <files>
+            <file path="app/Enums/UploadKindEnum.php" change="modified">ProfilePhoto=4 added.</file>
+            <file path="app/Services/UserService.php" change="modified">Constructor takes the upload service; setProfilePhoto stores, registers and replaces the picture in one transaction.</file>
+            <file path="app/Http/Requests/UserProfilePhotoRequest.php" change="added">Image format and size rule.</file>
+            <file path="app/Http/Controllers/UserProfileController.php" change="modified">photo action for POST /api/user/profile-photo.</file>
+            <file path="routes/api.php" change="modified">Photo route with a 5-per-minute limit.</file>
+            <file path="app/Http/Resources/UserResource.php" change="modified">profile_url field.</file>
+            <file path="lang/en/user.php" change="modified">Photo success and failure messages.</file>
+            <file path="lang/id/user.php" change="modified">Photo success and failure messages in Indonesian.</file>
+            <file path="tests/Feature/UserProfileTest.php" change="modified">Upload, replacement, rejection and authentication tests.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the photo route.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new request and the changed summaries.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the profile photo storage and response.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 178 passed, 1448 assertions (sqlite in memory), confirmed on
+            three further full runs after one run that had one failure which could not be reproduced in the following nine
+            runs. scramble:export ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml
+            passed. Not verified: a real image through a device or the public URL in a browser.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T07:30:00+07:00" author="assistant" task="add business role endpoints for the signed-in member and the owner's team list">
+        <summary>
+            GET /api/business/{slug}/me returns the caller's role in the business for every member role, including the roles
+            that the catalog guard refuses (operations, mechanic and driver). GET /api/business/{slug}/employees lists every
+            member with its role and is limited to the owner; platform staff may view both. Changing or removing a member's
+            role is not built.
+        </summary>
+        <files>
+            <file path="app/Http/Controllers/BusinessEmployeeController.php" change="added">Own role and team list.</file>
+            <file path="app/Http/Resources/EmployeeResource.php" change="added">Member identity and role.</file>
+            <file path="app/Services/BusinessService.php" change="modified">employees() lists memberships with their users.</file>
+            <file path="routes/api.php" change="modified">The two business role routes, outside the catalog staff guard but inside the verified-account gate.</file>
+            <file path="lang/en/business.php" change="modified">Employee message keys.</file>
+            <file path="lang/id/business.php" change="modified">Employee message keys in Indonesian.</file>
+            <file path="tests/Feature/BusinessEmployeeTest.php" change="added">Role reads, refusals, gate, team list and owner-only limit.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the two business role operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the controller, resource and test.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the business role endpoints.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 184 passed, 1490 assertions (sqlite in memory), and eight further
+            full runs all passed. One full run right after an edit had one failure that could not be reproduced in the twelve
+            runs that followed; its test name was not captured. scramble:export ran with 18 warnings, all about missing dev
+            database tables. xmllint --noout docs/*.xml passed. Not verified: role changes, which are not built.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T00:30:00+07:00" author="assistant" task="consolidate account roles into users.role and drop employee_business">
+        <summary>
+            Replaced the two role sources (users.role for account kind, employee_business for business membership) with one
+            users.role column holding user, super_admin and the five business staff roles, plus a nullable users.business_id
+            foreign key. The employee_business table, its model, factory and enum were removed. Each account now belongs to at
+            most one business. Role wire tokens became user, super_admin, business.owner, business.operations,
+            business.mechanic, business.driver and business.warehouse. The business.staff guard and the owner-only checks read
+            the role and business_id. The OpenAPI contract now lists the role enum values.
+        </summary>
+        <files>
+            <file path="app/Enums/UserRoleEnum.php" change="added">Single int-backed role enum with wire() tokens and isBusinessAccount().</file>
+            <file path="app/Enums/UserAccountRoleEnum.php" change="removed">Replaced by UserRoleEnum.</file>
+            <file path="app/Enums/EmployeeBusinessEnum.php" change="removed">Staff roles moved into UserRoleEnum.</file>
+            <file path="app/Models/EmployeeBusiness.php" change="removed">Membership pivot no longer exists.</file>
+            <file path="database/factories/EmployeeBusinessFactory.php" change="removed">Membership pivot no longer exists.</file>
+            <file path="database/migrations/2026_12_26_043921_create_employee_business_table.php" change="removed">Table dropped by consolidation.</file>
+            <file path="database/migrations/2026_12_27_170436_add_business_id_to_users_table.php" change="added">users.business_id nullable foreign key with nullOnDelete.</file>
+            <file path="database/migrations/0001_01_01_000000_create_users_table.php" change="modified">role default and comment point at UserRoleEnum.</file>
+            <file path="app/Models/User.php" change="modified">role cast to UserRoleEnum; business() relation.</file>
+            <file path="database/factories/UserFactory.php" change="modified">business() state replaced by member(business, role); defaults use UserRoleEnum.</file>
+            <file path="app/Services/BusinessService.php" change="modified">Registration creates the business then the owner with business_id; membership returns the role; memberships returns zero or one business; employeeLink removed.</file>
+            <file path="app/Services/UserService.php" change="modified">New accounts get the user role explicitly.</file>
+            <file path="app/Services/WalletService.php" change="modified">Business accounts detected with isBusinessAccount(); owner comment updated.</file>
+            <file path="app/Http/Middleware/EnsureBusinessStaff.php" change="modified">Staff roles are business.owner and business.warehouse; business_role attribute uses the new token.</file>
+            <file path="app/Http/Middleware/EnsureAccountRole.php" change="modified">The business token matches any business.* role.</file>
+            <file path="app/Http/Controllers/BusinessEmployeeController.php" change="modified">Own role and team list use the single membership check.</file>
+            <file path="app/Http/Controllers/EmailVerificationController.php" change="modified">Profile choice reads the business membership of the account.</file>
+            <file path="app/Http/Controllers/WalletController.php" change="modified">Owner checks use the business owner role.</file>
+            <file path="app/Http/Controllers/BusinessController.php" change="modified">Docblock and OpenAPI wording no longer mention a membership row.</file>
+            <file path="app/Http/Resources/EmployeeResource.php" change="modified">Wraps the user directly; role token from the account.</file>
+            <file path="app/Http/Resources/LoginResource.php" change="modified">Businesses list built from the account business and role.</file>
+            <file path="app/Http/Resources/BusinessSummaryResource.php" change="modified">Role typed as UserRoleEnum.</file>
+            <file path="app/Http/Resources/VerifyEmailResource.php" change="modified">Role typed as UserRoleEnum.</file>
+            <file path="routes/api.php" change="modified">Comment updated to the new role tokens.</file>
+            <file path="database/seeders/SuperAdminSeeder.php" change="modified">Uses UserRoleEnum.</file>
+            <file path="database/seeders/DemoMarketplaceSeeder.php" change="modified">Business members seeded through business_id; the multi-business demo account became a single operations membership with the key multi-operations.</file>
+            <file path="tests/Feature/*.php" change="modified">Membership setup moved to users.business_id; role token assertions updated; the multi-business login test now asserts one business; the employee_business assertion became a business_id check.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with scramble:export: the role field lists the enum tokens; the business register summary and response wording changed.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new enum and migration; removed employee_business entries.</file>
+            <file path="docs/memory.xml" change="modified">Role consolidation decision; earlier membership and Gudang entries updated.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on every changed PHP file passed. php artisan test: 184 passed with 1492 assertions on in-memory sqlite, the same count as before the change plus one assertion. scramble:export ran with 18 warnings about missing column information for model attributes; that environment note predates this change and was not compared against a baseline run. Not verified: a migrate run against the pgsql database in .env, and an upgrade of an existing database, because the employee_business migration was deleted rather than replaced by a drop migration.
+        </verification>
+    </entry>
+
 </log>
 

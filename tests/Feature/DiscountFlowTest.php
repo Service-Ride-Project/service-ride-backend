@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\DiscountTypeEnum;
-use App\Enums\EmployeeBusinessEnum;
 use App\Models\Businesses;
 use App\Models\Discount;
-use App\Models\EmployeeBusiness;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\ClientRepository;
@@ -41,12 +40,8 @@ class DiscountFlowTest extends TestCase
             'postal_code' => '40115',
         ]);
 
-        $user = User::factory()->business()->create();
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $this->business->id,
-            'role' => EmployeeBusinessEnum::Warehouse,
-        ]);
+        $user = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $user->update(['business_id' => $this->business->id, 'role' => UserRoleEnum::BusinessWarehouse]);
 
         $this->app['auth']->forgetGuards();
         $this->headers = ['Authorization' => 'Bearer '.$user->createToken('api')->accessToken];

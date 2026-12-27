@@ -2,11 +2,9 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\ClientRepository;
@@ -31,7 +29,7 @@ class AccountRoleFlowTest extends TestCase
     private function staff(array $attributes = []): User
     {
         return User::factory()->create(array_merge([
-            'role' => UserAccountRoleEnum::SuperAdmin,
+            'role' => UserRoleEnum::SuperAdmin,
             'status' => UserStatusEnum::Verified->value,
         ], $attributes));
     }
@@ -85,17 +83,13 @@ class AccountRoleFlowTest extends TestCase
             'longitude' => 107.6,
             'postal_code' => '40115',
         ]);
-        $businessUser = User::factory()->business()->create();
-        EmployeeBusiness::create([
-            'user_id' => $businessUser->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Owner,
-        ]);
+        $businessUser = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $businessUser->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessOwner]);
         $this->postJson('/api/login', ['email' => $businessUser->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.user.role', 'business.owner')
             ->assertJsonPath('data.businesses.0.slug', 'bengkit-roles')
-            ->assertJsonPath('data.businesses.0.role', 'owner');
+            ->assertJsonPath('data.businesses.0.role', 'business.owner');
     }
 
     public function test_staff_login_rejects_bad_credentials_and_blocked_accounts(): void
@@ -127,7 +121,7 @@ class AccountRoleFlowTest extends TestCase
         ])->assertStatus(201);
 
         $this->assertSame(
-            UserAccountRoleEnum::User,
+            UserRoleEnum::User,
             User::where('email', 'shopper@example.test')->firstOrFail()->role,
         );
     }

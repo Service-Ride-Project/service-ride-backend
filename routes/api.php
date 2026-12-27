@@ -4,6 +4,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BusinessOrderController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\BusinessEmployeeController;
 use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\DiscountController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\SuperAdminOrderController;
+use App\Http\Controllers\UserProfileController;
 use App\Http\Controllers\SuperAdminPaymentMethodController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\WalletController;
@@ -60,6 +62,15 @@ Route::middleware('auth:api')->group(function (): void {
 
         Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
 
+        // The caller's own role in a business, and the owner's team list. Outside
+        // business.staff so every member role can read its own role.
+        Route::prefix('business/{slug}')
+            ->where(['slug' => '[A-Za-z0-9\-]+'])
+            ->group(function (): void {
+                Route::get('/me', [BusinessEmployeeController::class, 'me']);
+                Route::get('/employees', [BusinessEmployeeController::class, 'index']);
+            });
+
         // Business wallet, OWNER-only per business.
         Route::prefix('business/{slug}')
             ->where(['slug' => '[A-Za-z0-9\-]+'])
@@ -71,7 +82,7 @@ Route::middleware('auth:api')->group(function (): void {
             });
 
         // Business catalog. business.staff resolves the slug (404 unknown) and
-        // requires an OWNER or WAREHOUSE membership (403 otherwise); Service Ride
+        // requires a business.owner or business.warehouse role (403 otherwise); Service Ride
         // staff accounts pass for moderation. The create routes additionally require
         // a business account so new rows always belong to a real business.
         Route::prefix('business/{slug}')
@@ -147,7 +158,7 @@ Route::middleware('auth:api')->group(function (): void {
             });
     });
 
-    Route::get('/user', function (Request $request) {
-        return $request->user();
-    });
+    Route::get('/user', [UserProfileController::class, 'show']);
+    Route::patch('/user', [UserProfileController::class, 'update'])->middleware('throttle:10,1');
+    Route::post('/user/profile-photo', [UserProfileController::class, 'photo'])->middleware('throttle:5,1');
 });

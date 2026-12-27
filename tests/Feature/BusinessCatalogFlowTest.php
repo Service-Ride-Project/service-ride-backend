@@ -2,11 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\ProductStatusEnum;
 use App\Models\Businesses;
 use App\Models\Category;
-use App\Models\EmployeeBusiness;
 use App\Models\Product;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -33,7 +32,7 @@ class BusinessCatalogFlowTest extends TestCase
         $this->assertNotNull(app(ClientRepository::class)->createPersonalAccessGrantClient('Test Personal Access Client'));
 
         $this->business = $this->makeBusiness('bengkit-catalog', 'Bengkit');
-        $this->headers = $this->bearer($this->member(EmployeeBusinessEnum::Owner, $this->business->id));
+        $this->headers = $this->bearer($this->member(UserRoleEnum::BusinessOwner, $this->business->id));
     }
 
     private function makeBusiness(string $slug, string $name): Businesses
@@ -50,14 +49,10 @@ class BusinessCatalogFlowTest extends TestCase
         ]);
     }
 
-    private function member(EmployeeBusinessEnum $role, int $businessId): User
+    private function member(UserRoleEnum $role, int $businessId): User
     {
-        $user = User::factory()->business()->create();
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $businessId,
-            'role' => $role,
-        ]);
+        $user = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $user->update(['business_id' => $businessId, 'role' => $role]);
 
         return $user;
     }
@@ -122,7 +117,7 @@ class BusinessCatalogFlowTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('meta.total', 1);
 
-        $this->headers = $this->bearer($this->member(EmployeeBusinessEnum::Owner, $other->id));
+        $this->headers = $this->bearer($this->member(UserRoleEnum::BusinessOwner, $other->id));
         $this->withHeaders($this->headers)
             ->getJson('/api/business/toko-lain/categories/'.$platform->id)
             ->assertStatus(200);
@@ -392,7 +387,7 @@ class BusinessCatalogFlowTest extends TestCase
     {
         // Another shop's owner gets 404, never 403, so ids stay private.
         $product = $this->variantProduct();
-        $other = $this->member(EmployeeBusinessEnum::Owner, $this->makeBusiness('pesaing', 'Pesaing')->id);
+        $other = $this->member(UserRoleEnum::BusinessOwner, $this->makeBusiness('pesaing', 'Pesaing')->id);
 
         $this->withHeaders($this->bearer($other))
             ->getJson("/api/business/pesaing/products/{$product->id}")

@@ -17,7 +17,7 @@ class BusinessController extends Controller
 {
     /**
      * Register a business partner: create the owner user account, the
-     * business profile, and the OWNER employee link in one atomic service
+     * business profile, and the owner's business link in one atomic service
      * call. Input is fully validated by BusinessRegisterRequest before this
      * method runs; any persistence failure is caught, logged, and answered
      * with a generic 500 — no exception reaches the router and no partial
@@ -29,13 +29,13 @@ class BusinessController extends Controller
      *        under the "business" key; password_confirmation never reaches
      *        the service.
      * @param BusinessService $businessService
-     *        Owns the Businesses/EmployeeBusiness registration transaction.
+     *        Owns the business and owner-account registration transaction.
      * @return \Illuminate\Http\JsonResponse
      *         201 with message and {user_id, business_id, slug} on success;
      *         the verification code email is queued for the owner.
      *         500 with a generic failure message when the transaction fails.
      */
-    #[OpenApiResponse(201, 'Owner account, business profile and OWNER membership created in one transaction; the owner receives a verification code by email.')]
+    #[OpenApiResponse(201, 'Owner account and business profile created in one transaction; the owner receives a verification code by email.')]
     #[OpenApiResponse(500, 'Server error during creation; the transaction rolled back and nothing was saved. Safe to retry.')]
     public function register(BusinessRegisterRequest $request, BusinessService $businessService)
     {

@@ -2,15 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ProductStatusEnum;
 use App\Enums\UploadKindEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Models\Businesses;
 use App\Models\Category;
-use App\Models\EmployeeBusiness;
 use App\Models\Order;
 use App\Models\OrderShop;
 use App\Models\Product;
@@ -111,8 +109,8 @@ class MarketplaceFulfillmentTest extends TestCase
             'status' => ProductStatusEnum::Active,
         ]);
 
-        $owner = User::factory()->business()->create();
-        EmployeeBusiness::create(['user_id' => $owner->id, 'businesses_id' => $business->id, 'role' => EmployeeBusinessEnum::Owner]);
+        $owner = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $owner->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessOwner]);
 
         $this->asHeaders($this->shopperHeaders)
             ->postJson('/api/cart/items', ['product_id' => $product->id, 'quantity' => $quantity])
@@ -316,7 +314,7 @@ class MarketplaceFulfillmentTest extends TestCase
             $this->advance($owner, $shop, $slice, $stage)->assertOk();
         }
 
-        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $staff = User::factory()->create(['role' => UserRoleEnum::SuperAdmin]);
         $this->asHeaders($this->bearer($staff))
             ->postJson("/api/super-admin/orders/{$order->id}/confirm")
             ->assertOk();
@@ -380,7 +378,7 @@ class MarketplaceFulfillmentTest extends TestCase
         $this->asHeaders($this->shopperHeaders)->getJson("/api/business/{$shop->slug}/orders")
             ->assertForbidden();
 
-        $this->assertSame(UserAccountRoleEnum::User, $this->shopper->fresh()->role);
+        $this->assertSame(UserRoleEnum::User, $this->shopper->fresh()->role);
     }
 
     public function test_checkout_files_the_order_invoice_before_completion(): void
@@ -441,7 +439,7 @@ class MarketplaceFulfillmentTest extends TestCase
         [$shop] = $this->shop('eta', 100000, 1);
         $order = $this->checkout([$shop]);
 
-        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $staff = User::factory()->create(['role' => UserRoleEnum::SuperAdmin]);
         $this->asHeaders($this->bearer($staff))
             ->get("/api/super-admin/orders/{$order->id}/invoice")
             ->assertOk();

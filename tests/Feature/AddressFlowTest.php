@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\ClientRepository;
@@ -131,7 +132,7 @@ class AddressFlowTest extends TestCase
     public function test_business_accounts_cannot_keep_addresses(): void
     {
         // The account guard keeps the address book for shoppers.
-        $business = User::factory()->business()->create();
+        $business = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
 
         $this->withHeaders($this->bearer($business))
             ->postJson('/api/addresses', $this->payload())

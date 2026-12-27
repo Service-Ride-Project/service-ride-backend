@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -42,7 +42,7 @@ class SuperAdminSeeder extends Seeder
                 'name' => env('ADMIN_SEED_NAME', 'Service Ride Staff'),
                 'email' => $email,
                 'password' => Hash::make($password),
-                'role' => UserAccountRoleEnum::SuperAdmin,
+                'role' => UserRoleEnum::SuperAdmin,
                 'status' => UserStatusEnum::Verified->value,
                 'email_verified_at' => now(),
             ]);
@@ -50,7 +50,7 @@ class SuperAdminSeeder extends Seeder
             return;
         }
 
-        $user->role = UserAccountRoleEnum::SuperAdmin;
+        $user->role = UserRoleEnum::SuperAdmin;
         $user->save();
     }
 }

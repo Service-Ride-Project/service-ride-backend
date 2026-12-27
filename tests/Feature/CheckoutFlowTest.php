@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\DiscountTypeEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ProductStatusEnum;
@@ -467,7 +468,7 @@ class CheckoutFlowTest extends TestCase
 
     public function test_business_accounts_cannot_check_out(): void
     {
-        $businessUser = $this->bearer(User::factory()->business()->create());
+        $businessUser = $this->bearer(User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create());
 
         $this->withHeaders($businessUser)
             ->postJson('/api/orders/checkout', ['address_id' => $this->address->id, 'shipments' => []])

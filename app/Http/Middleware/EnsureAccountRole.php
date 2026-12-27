@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\UserAccountRoleEnum;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -12,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * Restricts a route to specific account kinds.
  *
  * Usage: ->middleware('account:business') for routes whose rows must be owned
- * by a business account, ->middleware('account:user') for shopping flows that
+ * by a business member of any staff role, ->middleware('account:user') for shopping flows that
  * business and staff accounts must not use.
  */
 class EnsureAccountRole
@@ -22,8 +21,8 @@ class EnsureAccountRole
      *
      * @param Request $request Authenticated request.
      * @param Closure(Request): (SymfonyResponse) $next Downstream handler.
-     * @param array<int, string> $roles Allowed role tokens (user, business,
-     *        super_admin). An empty list rejects everyone.
+     * @param array<int, string> $roles Allowed role tokens: user, super_admin,
+     *        or business (any business.* role). An empty list rejects everyone.
      * @return SymfonyResponse The next handler's response, or 403 with the
      *         message naming the account kind the route needs.
      */
@@ -35,7 +34,11 @@ class EnsureAccountRole
             return $next($request);
         }
 
-        $requiresBusiness = in_array(UserAccountRoleEnum::Business->wire(), $roles, true);
+        $requiresBusiness = in_array('business', $roles, true);
+
+        if ($requiresBusiness && $current->isBusinessAccount()) {
+            return $next($request);
+        }
 
         return response()->json([
             'message' => $requiresBusiness

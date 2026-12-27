@@ -2,13 +2,11 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Enums\OtpPurposeEnum;
 use App\Jobs\SendOtpJob;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Queue;
@@ -47,17 +45,13 @@ class AuthFlowTest extends TestCase
         ], $overrides));
     }
 
-    private function verifiedBusinessUser(Businesses $business, EmployeeBusinessEnum $role): User
+    private function verifiedBusinessUser(Businesses $business, UserRoleEnum $role): User
     {
         $user = User::factory()->create([
-            'role' => UserAccountRoleEnum::Business,
+            'role' => UserRoleEnum::BusinessOwner,
             'status' => UserStatusEnum::Verified->value,
         ]);
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $business->id,
-            'role' => $role,
-        ]);
+        $user->update(['business_id' => $business->id, 'role' => $role]);
 
         return $user;
     }
@@ -76,7 +70,7 @@ class AuthFlowTest extends TestCase
 
         $user = User::where('email', 'rovino@example.test')->firstOrFail();
         $this->assertNull($user->email_verified_at);
-        $this->assertSame(UserAccountRoleEnum::User, $user->role);
+        $this->assertSame(UserRoleEnum::User, $user->role);
         Queue::assertPushed(SendOtpJob::class, function (SendOtpJob $job) use ($user) {
             return $job->purpose === OtpPurposeEnum::VerifyEmail && $job->user->is($user);
         });
@@ -117,18 +111,14 @@ class AuthFlowTest extends TestCase
             ->assertJsonPath('data.user.role', 'user');
 
         $business = $this->business();
-        $user = User::factory()->unverified()->create(['role' => UserAccountRoleEnum::Business]);
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Owner,
-        ]);
+        $user = User::factory()->unverified()->create(['role' => UserRoleEnum::BusinessOwner]);
+        $user->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessOwner]);
         $this->postJson('/api/login', ['email' => $user->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.not_verified_email', true)
-            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.user.role', 'business.owner')
             ->assertJsonPath('data.businesses.0.slug', $business->slug)
-            ->assertJsonPath('data.businesses.0.role', 'owner');
+            ->assertJsonPath('data.businesses.0.role', 'business.owner');
     }
 
     public function test_user_login_rejections(): void
@@ -147,10 +137,10 @@ class AuthFlowTest extends TestCase
             ->assertJsonPath('message', __('auth.login.blocked'));
 
         $business = $this->business();
-        $businessUser = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
+        $businessUser = $this->verifiedBusinessUser($business, UserRoleEnum::BusinessOwner);
         $this->postJson('/api/login', ['email' => $businessUser->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.user.role', 'business')
+            ->assertJsonPath('data.user.role', 'business.owner')
             ->assertJsonPath('data.businesses.0.slug', $business->slug);
     }
 
@@ -158,24 +148,24 @@ class AuthFlowTest extends TestCase
     {
         $business = $this->business();
         $other = $this->business();
-        $owner = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
-        $mechanic = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Mechanic);
-        $stranger = $this->verifiedBusinessUser($other, EmployeeBusinessEnum::Operations);
+        $owner = $this->verifiedBusinessUser($business, UserRoleEnum::BusinessOwner);
+        $mechanic = $this->verifiedBusinessUser($business, UserRoleEnum::BusinessMechanic);
+        $stranger = $this->verifiedBusinessUser($other, UserRoleEnum::BusinessOperations);
 
         $this->postJson('/api/login', ['email' => $owner->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.businesses.0.slug', $business->slug)
-            ->assertJsonPath('data.businesses.0.role', 'owner')
+            ->assertJsonPath('data.businesses.0.role', 'business.owner')
             ->assertJsonStructure(['message', 'data' => ['access_token', 'token_type', 'expires_in', 'not_verified_email', 'user', 'businesses']]);
 
         $this->postJson('/api/login', ['email' => $mechanic->email, 'password' => 'password'])
             ->assertStatus(200)
-            ->assertJsonPath('data.businesses.0.role', 'mechanic');
+            ->assertJsonPath('data.businesses.0.role', 'business.mechanic');
 
         $this->postJson('/api/login', ['email' => $stranger->email, 'password' => 'password'])
             ->assertStatus(200)
             ->assertJsonPath('data.businesses.0.slug', $other->slug)
-            ->assertJsonPath('data.businesses.0.role', 'operations');
+            ->assertJsonPath('data.businesses.0.role', 'business.operations');
 
         $plain = User::factory()->create();
         $this->postJson('/api/login', ['email' => $plain->email, 'password' => 'password'])
@@ -187,7 +177,7 @@ class AuthFlowTest extends TestCase
     {
         $business = $this->business();
         $other = $this->business();
-        $owner = $this->verifiedBusinessUser($business, EmployeeBusinessEnum::Owner);
+        $owner = $this->verifiedBusinessUser($business, UserRoleEnum::BusinessOwner);
 
         $token = $this->postJson('/api/login', ['email' => $owner->email, 'password' => 'password'])
             ->json('data.access_token');
@@ -257,6 +247,6 @@ class AuthFlowTest extends TestCase
         $this->withHeaders(['Authorization' => 'Bearer ' . $other])
             ->getJson('/api/user')
             ->assertStatus(200)
-            ->assertJsonPath('id', $user->id);
+            ->assertJsonPath('data.id', $user->id);
     }
 }

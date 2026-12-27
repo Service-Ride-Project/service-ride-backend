@@ -2,7 +2,7 @@
 
 namespace App\Http\Resources;
 
-use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserRoleEnum;
 use App\Models\Businesses;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -10,7 +10,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /**
  * Response payload of a successful email verification by one-time code.
  *
- * @property array{profile: string, access?: array{business: Businesses, role: EmployeeBusinessEnum}|null} $resource
+ * @property array{profile: string, access?: array{business: Businesses, role: UserRoleEnum}|null} $resource
  */
 class VerifyEmailResource extends JsonResource
 {

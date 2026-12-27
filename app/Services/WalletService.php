@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Enums\FeeTypeEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Enums\WalletActionResultEnum;
 use App\Enums\WalletTransactionStatusEnum;
 use App\Enums\WalletTransactionTypeEnum;
@@ -26,7 +25,7 @@ use Illuminate\Support\Str;
  *
  * Money model per owner policy: every regular user has a personal wallet;
  * business accounts never do - their funds live in the business wallet,
- * operated only by the OWNER employee.
+ * operated only by the business owner account.
  */
 class WalletService
 {
@@ -39,7 +38,7 @@ class WalletService
      */
     public function ensureUserWallet(User $user): ?Wallet
     {
-        if ($user->role === UserAccountRoleEnum::Business) {
+        if ($user->role->isBusinessAccount()) {
             return null;
         }
 

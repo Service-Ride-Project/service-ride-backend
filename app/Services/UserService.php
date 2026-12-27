@@ -2,17 +2,26 @@
 
 namespace App\Services;
 
+use App\Enums\GenderEnum;
+use App\Enums\UserRoleEnum;
+use App\Enums\UploadKindEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\User;
+use App\Services\UploadService;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /**
  * User account operations.
  */
 class UserService
 {
-    public function __construct()
-    {
+    public function __construct(
+        private UploadService $uploads,
+    ) {
     }
 
     /**
@@ -32,6 +41,7 @@ class UserService
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),
+            'role' => UserRoleEnum::User,
         ]);
 
         return $user;
@@ -106,6 +116,75 @@ class UserService
         $user->save();
 
         return $user;
+    }
+
+    /**
+     * Updates the editable profile fields of an account. Email and role are
+     * never changed here.
+     *
+     * @param User $user The account to update.
+     * @param array{name?: string, birthday?: string|null, gender?: string|null} $changes
+     *        Only the keys present are applied. name is a non-empty string up to 255
+     *        characters; birthday is a YYYY-MM-DD date or null to clear it; gender is
+     *        male, female or null to clear it. An unknown gender token is stored as null.
+     * @return User The same saved instance.
+     */
+    public function updateProfile(User $user, array $changes): User
+    {
+        if (array_key_exists('name', $changes)) {
+            $user->name = $changes['name'];
+        }
+
+        if (array_key_exists('birthday', $changes)) {
+            $user->birthday = $changes['birthday'];
+        }
+
+        if (array_key_exists('gender', $changes)) {
+            $user->gender = $changes['gender'] === null ? null : GenderEnum::fromWire($changes['gender']);
+        }
+
+        $user->save();
+
+        return $user;
+    }
+
+    /**
+     * Replaces the account's profile photo. The new file is stored on the public
+     * disk and registered in the upload list; the previous file is deleted once
+     * the new one is recorded.
+     *
+     * @param User $user The account whose photo changes.
+     * @param UploadedFile $file A validated jpg, png or webp image.
+     * @return User The same saved instance with the new profile path.
+     * @throws \Throwable When the file cannot be written or registered; the
+     *         transaction rolls back and the previous photo stays in place.
+     */
+    public function setProfilePhoto(User $user, UploadedFile $file): User
+    {
+        return DB::transaction(function () use ($user, $file): User {
+            $previous = $user->profile;
+            $path = "profiles/{$user->id}/".Str::uuid7().'.'.($file->extension() ?: 'bin');
+
+            $this->uploads->store(
+                UploadKindEnum::ProfilePhoto,
+                'public',
+                $path,
+                $file->getContent(),
+                (string) $file->getMimeType(),
+                $file->getClientOriginalName(),
+                $user->id,
+                $user,
+            );
+
+            $user->profile = $path;
+            $user->save();
+
+            if ($previous !== null && $previous !== '') {
+                Storage::disk('public')->delete($previous);
+            }
+
+            return $user;
+        });
     }
 
     /**
