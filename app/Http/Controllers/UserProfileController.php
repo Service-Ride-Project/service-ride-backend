@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Http\Controllers\Concerns\HandlesCatalogRequests;
+use App\Http\Requests\UserProfilePhotoRequest;
 use App\Http\Requests\UserProfileUpdateRequest;
 use App\Http\Resources\UserResource;
 use App\Services\UserService;
 use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Throwable;
 
 /**
  * The signed-in account's own profile.
@@ -32,6 +35,28 @@ class UserProfileController extends Controller
     public function show(Request $request): JsonResponse
     {
         return $this->itemResponse($request, 'user.profile.retrieved', UserResource::make($request->user()));
+    }
+
+    /**
+     * Replace the signed-in account's profile photo.
+     *
+     * @param UserProfilePhotoRequest $request Validated image upload.
+     * @return JsonResponse 200 with the account and its new photo address.
+     */
+    #[OpenApiResponse(200, 'The photo was stored and the account now points to it.', type: 'array{message: string, data: UserResource}')]
+    #[OpenApiResponse(422, 'The file is missing, not a jpg, png or webp image, or larger than 2 MB.', type: 'array{message: string, errors: array<string, array<int, string>>}')]
+    #[OpenApiResponse(500, 'Server error; the previous photo is kept. Safe to retry.', type: 'array{message: string}')]
+    public function photo(UserProfilePhotoRequest $request): JsonResponse
+    {
+        try {
+            $user = $this->users->setProfilePhoto($request->user(), $request->file('image'));
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('user.profile.photo_failed', Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        return $this->itemResponse($request, 'user.profile.photo_updated', UserResource::make($user));
     }
 
     /**

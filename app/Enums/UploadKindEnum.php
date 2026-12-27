@@ -11,6 +11,7 @@ enum UploadKindEnum: int
     case OrderInvoice = 1;
     case ProductImage = 2;
     case ShopInvoice = 3;
+    case ProfilePhoto = 4;
 
     /**
      * @return string Consumer-facing token, e.g. "order_invoice".

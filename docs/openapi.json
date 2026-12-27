@@ -6534,6 +6534,117 @@
                 }
             }
         },
+        "/user/profile-photo": {
+            "post": {
+                "operationId": "userProfile.photo",
+                "summary": "Replace the signed-in account's profile photo",
+                "tags": [
+                    "UserProfile"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "multipart/form-data": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UserProfilePhotoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "The photo was stored and the account now points to it.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "data": {
+                                            "$ref": "#/components/schemas/UserResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "500": {
+                        "description": "Server error; the previous photo is kept. Safe to retry.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "429": {
+                        "description": "Rate limit exceeded: 5 requests per minute per IP.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "description": "Error overview."
+                                        }
+                                    },
+                                    "required": [
+                                        "message"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "422": {
+                        "description": "The file is missing, not a jpg, png or webp image, or larger than 2 MB.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string"
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "additionalProperties": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "string"
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "required": [
+                                        "message",
+                                        "errors"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/wallet": {
             "get": {
                 "operationId": "wallet.show",
@@ -7977,6 +8088,9 @@
                             },
                             "is_email_verified": {
                                 "type": "boolean"
+                            },
+                            "profile_url": {
+                                "type": "null"
                             }
                         },
                         "required": [
@@ -7986,7 +8100,8 @@
                             "role",
                             "birthday",
                             "gender",
-                            "is_email_verified"
+                            "is_email_verified",
+                            "profile_url"
                         ]
                     },
                     "businesses": {
@@ -9371,6 +9486,22 @@
                 },
                 "title": "UserAddressUpdateRequest"
             },
+            "UserProfilePhotoRequest": {
+                "type": "object",
+                "description": "Format guards for a profile photo: a jpg, png or webp file up to 2 MB.",
+                "properties": {
+                    "image": {
+                        "type": "string",
+                        "format": "binary",
+                        "contentMediaType": "application/octet-stream",
+                        "description": "Maximum file size: 2048 kilobytes."
+                    }
+                },
+                "required": [
+                    "image"
+                ],
+                "title": "UserProfilePhotoRequest"
+            },
             "UserProfileUpdateRequest": {
                 "type": "object",
                 "description": "Editable profile fields. Email and role are intentionally absent: an email\ncannot change, and role is assigned by the platform.",
@@ -9429,6 +9560,9 @@
                     },
                     "is_email_verified": {
                         "type": "boolean"
+                    },
+                    "profile_url": {
+                        "type": "null"
                     }
                 },
                 "required": [
@@ -9438,7 +9572,8 @@
                     "role",
                     "birthday",
                     "gender",
-                    "is_email_verified"
+                    "is_email_verified",
+                    "profile_url"
                 ],
                 "title": "UserResource"
             },

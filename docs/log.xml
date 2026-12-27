@@ -1198,5 +1198,35 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T06:30:00+07:00" author="assistant" task="add profile photo upload for the signed-in account">
+        <summary>
+            POST /api/user/profile-photo stores a jpg, png or webp image up to 2 MB as the account's profile picture. The file
+            goes to the public disk, is registered in the upload list, and replaces the previous picture, which is deleted.
+            The account response includes profile_url, or null when there is no picture. Storage or registration failures
+            leave the previous picture in place and return a translated error.
+        </summary>
+        <files>
+            <file path="app/Enums/UploadKindEnum.php" change="modified">ProfilePhoto=4 added.</file>
+            <file path="app/Services/UserService.php" change="modified">Constructor takes the upload service; setProfilePhoto stores, registers and replaces the picture in one transaction.</file>
+            <file path="app/Http/Requests/UserProfilePhotoRequest.php" change="added">Image format and size rule.</file>
+            <file path="app/Http/Controllers/UserProfileController.php" change="modified">photo action for POST /api/user/profile-photo.</file>
+            <file path="routes/api.php" change="modified">Photo route with a 5-per-minute limit.</file>
+            <file path="app/Http/Resources/UserResource.php" change="modified">profile_url field.</file>
+            <file path="lang/en/user.php" change="modified">Photo success and failure messages.</file>
+            <file path="lang/id/user.php" change="modified">Photo success and failure messages in Indonesian.</file>
+            <file path="tests/Feature/UserProfileTest.php" change="modified">Upload, replacement, rejection and authentication tests.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the photo route.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new request and the changed summaries.</file>
+            <file path="docs/memory.xml" change="modified">Decision on the profile photo storage and response.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 178 passed, 1448 assertions (sqlite in memory), confirmed on
+            three further full runs after one run that had one failure which could not be reproduced in the following nine
+            runs. scramble:export ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml
+            passed. Not verified: a real image through a device or the public URL in a browser.
+        </verification>
+    </entry>
+
 </log>
 

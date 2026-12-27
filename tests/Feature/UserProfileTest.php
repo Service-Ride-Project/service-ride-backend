@@ -3,9 +3,13 @@
 namespace Tests\Feature;
 
 use App\Enums\GenderEnum;
+use App\Enums\UploadKindEnum;
 use App\Enums\UserAccountRoleEnum;
 use App\Models\User;
+use App\Models\UploadList;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Passport\Passport;
 use Tests\TestCase;
 
@@ -121,5 +125,60 @@ class UserProfileTest extends TestCase
         $this->patchJson('/api/user', ['birthday' => now()->addDay()->toDateString()])->assertUnprocessable()->assertJsonValidationErrors(['birthday']);
         $this->patchJson('/api/user', ['birthday' => '1800-01-01'])->assertUnprocessable()->assertJsonValidationErrors(['birthday']);
         $this->patchJson('/api/user', ['gender' => 'other'])->assertUnprocessable()->assertJsonValidationErrors(['gender']);
+    }
+
+    public function test_profile_photo_requires_authentication(): void
+    {
+        $this->postJson('/api/user/profile-photo', [])->assertUnauthorized();
+    }
+
+    public function test_profile_photo_is_stored_registered_and_returned_as_a_url(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create(['profile' => null]);
+        Passport::actingAs($user);
+
+        $response = $this->postJson('/api/user/profile-photo', [
+            'image' => UploadedFile::fake()->image('avatar.jpg', 400, 400),
+        ])->assertOk();
+
+        $user->refresh();
+        $this->assertNotNull($user->profile);
+        $this->assertStringStartsWith("profiles/{$user->id}/", $user->profile);
+        Storage::disk('public')->assertExists($user->profile);
+        $response->assertJsonPath('data.profile_url', Storage::disk('public')->url($user->profile));
+
+        $this->assertDatabaseHas('UploadList', ['uploadable_id' => $user->id, 'kind' => UploadKindEnum::ProfilePhoto->value]);
+    }
+
+    public function test_replacing_the_profile_photo_deletes_the_previous_file(): void
+    {
+        Storage::fake('public');
+        $user = User::factory()->create();
+        Passport::actingAs($user);
+
+        $this->postJson('/api/user/profile-photo', ['image' => UploadedFile::fake()->image('a.png')])->assertOk();
+        $first = $user->refresh()->profile;
+
+        $this->postJson('/api/user/profile-photo', ['image' => UploadedFile::fake()->image('b.png')])->assertOk();
+        $second = $user->refresh()->profile;
+
+        $this->assertNotSame($first, $second);
+        Storage::disk('public')->assertMissing($first);
+        Storage::disk('public')->assertExists($second);
+        $this->assertSame(2, UploadList::query()->where('uploadable_id', $user->id)->count());
+    }
+
+    public function test_profile_photo_rejects_non_image_and_oversized_files(): void
+    {
+        Storage::fake('public');
+        Passport::actingAs(User::factory()->create());
+
+        $this->postJson('/api/user/profile-photo', ['image' => UploadedFile::fake()->create('doc.pdf', 100, 'application/pdf')])
+            ->assertUnprocessable()->assertJsonValidationErrors(['image']);
+        $this->postJson('/api/user/profile-photo', ['image' => UploadedFile::fake()->image('big.jpg')->size(3000)])
+            ->assertUnprocessable()->assertJsonValidationErrors(['image']);
+        $this->postJson('/api/user/profile-photo', [])
+            ->assertUnprocessable()->assertJsonValidationErrors(['image']);
     }
 }

@@ -150,4 +150,5 @@ Route::middleware('auth:api')->group(function (): void {
 
     Route::get('/user', [UserProfileController::class, 'show']);
     Route::patch('/user', [UserProfileController::class, 'update'])->middleware('throttle:10,1');
+    Route::post('/user/profile-photo', [UserProfileController::class, 'photo'])->middleware('throttle:5,1');
 });
