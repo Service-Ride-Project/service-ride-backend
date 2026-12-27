@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BusinessOrderController;
 use App\Http\Controllers\BusinessController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CartController;
@@ -98,6 +99,10 @@ Route::middleware('auth:api')->group(function (): void {
                 ->middleware(['account:business', 'throttle:5,1']);
             Route::patch('/products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])->middleware('throttle:5,1');
             Route::delete('/products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])->middleware('throttle:5,1');
+
+            Route::get('/orders', [BusinessOrderController::class, 'index']);
+            Route::get('/orders/{shop}', [BusinessOrderController::class, 'show']);
+            Route::patch('/orders/{shop}/status', [BusinessOrderController::class, 'updateStatus'])->middleware('throttle:30,1');
 
             Route::get('/discounts', [DiscountController::class, 'index']);
             Route::post('/discounts', [DiscountController::class, 'store'])

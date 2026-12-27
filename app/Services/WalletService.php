@@ -263,6 +263,34 @@ class WalletService
     }
 
     /**
+     * Release escrowed money to a business wallet once its share of an order is
+     * delivered. Both ledger rows are written in the same transaction.
+     *
+     * @param Wallet $escrow Platform wallet being debited; it must hold at least $amount.
+     * @param Wallet $business Business wallet receiving the payout.
+     * @param float $amount Positive payout amount.
+     * @param \App\Models\Order $order Order the payout belongs to.
+     * @param array<string, mixed> $meta Snapshot stored on both rows.
+     * @return void
+     * @throws \Illuminate\Database\QueryException When a write fails; nothing moves.
+     */
+    public function settle(Wallet $escrow, Wallet $business, float $amount, \App\Models\Order $order, array $meta): void
+    {
+        DB::transaction(function () use ($escrow, $business, $amount, $order, $meta): void {
+            $lockedEscrow = Wallet::query()->whereKey($escrow->id)->lockForUpdate()->firstOrFail();
+            $lockedBusiness = Wallet::query()->whereKey($business->id)->lockForUpdate()->firstOrFail();
+
+            $lockedEscrow->decrement('balance', $amount);
+            $lockedBusiness->increment('balance', $amount);
+            $lockedEscrow->refresh();
+            $lockedBusiness->refresh();
+
+            $this->record($lockedEscrow, WalletTransactionTypeEnum::Settlement, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+            $this->record($lockedBusiness, WalletTransactionTypeEnum::Settlement, $amount, 0.0, null, $meta, WalletTransactionStatusEnum::Success, $order);
+        });
+    }
+
+    /**
      * Insert one ledger row capturing the wallet balance at write time.
      *
      * @param Wallet $wallet Wallet the row belongs to.

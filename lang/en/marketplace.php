@@ -5,6 +5,13 @@ return [
     'search' => [
         'results' => 'Search results retrieved.',
     ],
+    'fulfilment' => [
+        'listed' => 'Order slices retrieved.',
+        'detail' => 'Order slice retrieved.',
+        'updated' => 'Order slice moved to the new stage.',
+        'not_found' => 'Order slice not found for this business.',
+        'invalid_transition' => 'This order slice cannot move to that stage yet.',
+    ],
     'browse' => [
         'categories' => 'Categories retrieved.',
         'products' => 'Products retrieved.',
