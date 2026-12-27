@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Enums\EmployeeBusinessEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\User;
 use App\Support\LikePattern;
 use Illuminate\Support\Collection;
@@ -22,28 +20,26 @@ class BusinessService
 
 
     /**
-     * Registers a business owner in a single transaction: creates the User,
-     * a Businesses row whose slug is generated from the business name plus a
-     * random suffix, an EmployeeBusiness link assigning the user the
-     * EmployeeBusinessEnum::Owner role, and the business wallet. The owner
-     * gets no personal wallet - business money only flows through that
-     * business wallet. Performs no input validation — every key listed below
-     * must already exist in the arrays. On failure the transaction is rolled
-     * back, leaving no partial records.
+     * Registers a business owner in a single transaction: creates the Businesses
+     * row whose slug is generated from the business name plus a random suffix,
+     * the owner User linked to it with the BusinessOwner role, and the business
+     * wallet. The owner gets no personal wallet - business money only flows
+     * through that business wallet. Performs no input validation — every key
+     * listed below must already exist in the arrays. On failure the transaction
+     * is rolled back, leaving no partial records.
      *
      * @param array{name: string, email: string, password: string} $dataUser
      *        Owner account data: display name, email (must be unique), and
      *        plain-text password, hashed with Hash::make before storage.
-     *        No key may be missing or null. The created account is given the
-     *        business account role automatically.
+     *        No key may be missing or null.
      * @param array{name: string, desc: ?string, province_id: int, city_id: int, full_address: string, latitude: float, longitude: float, postal_code: string} $dataBusiness
      *        Business profile data: name (also seeds the unique slug),
      *        optional description, province/city identifiers
      *        stored as unsigned integers, address text, WGS84 coordinates as
      *        floats, and a postal code string of at most 10 characters.
      *        Only desc is nullable.
-     * @return array{user: \App\Models\User, business: \App\Models\Businesses, employee: \App\Models\EmployeeBusiness}
-     *         The three created models in commit order; the caller receives
+     * @return array{user: \App\Models\User, business: \App\Models\Businesses}
+     *         The two created models in commit order; the caller receives
      *         persisted instances with their database ids set.
      * @throws \Throwable Any failure inside the transaction propagates to the
      *         caller: \Exception subclasses (e.g. \Illuminate\Database\QueryException
@@ -56,13 +52,6 @@ class BusinessService
     {
         DB::beginTransaction();
         try {
-            $user = User::create([
-                'name' => $dataUser['name'],
-                'email' => $dataUser['email'],
-                'password' => Hash::make($dataUser['password']),
-                'role' => UserAccountRoleEnum::Business,
-            ]);
-
             $business = Businesses::create([
                 'slug' => Str::slug($dataBusiness['name'], '-') . '-' . Str::random(10),
                 'name' => $dataBusiness['name'],
@@ -75,10 +64,12 @@ class BusinessService
                 'postal_code' => $dataBusiness['postal_code'],
             ]);
 
-            $employee = EmployeeBusiness::create([
-                'user_id' => $user->id,
-                'businesses_id' => $business->id,
-                'role' => EmployeeBusinessEnum::Owner,
+            $user = User::create([
+                'name' => $dataUser['name'],
+                'email' => $dataUser['email'],
+                'password' => Hash::make($dataUser['password']),
+                'role' => UserRoleEnum::BusinessOwner,
+                'business_id' => $business->id,
             ]);
 
             $this->wallets->ensureBusinessWallet($business);
@@ -88,28 +79,11 @@ class BusinessService
             return [
                 'user' => $user,
                 'business' => $business,
-                'employee' => $employee,
             ];
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
         }
-    }
-
-    /**
-     * The business employment link of a user, with the business preloaded.
-     *
-     * @param \App\Models\User $user The account to look up.
-     * @return \App\Models\EmployeeBusiness|null The pivot row (role cast to
-     *         EmployeeBusinessEnum, `businesses` relation loaded) or null when
-     *         the user is not linked to any business.
-     */
-    public function employeeLink(User $user): ?EmployeeBusiness
-    {
-        return EmployeeBusiness::query()
-            ->with('businesses')
-            ->where('user_id', $user->id)
-            ->first();
     }
 
     /**
@@ -143,61 +117,54 @@ class BusinessService
     }
 
     /**
-     * The membership link between a user and one specific business.
-     *
-     * @param \App\Models\User $user The authenticated account.
-     * @param \App\Models\Businesses $business The business being signed into.
-     * @return \App\Models\EmployeeBusiness|null The pivot row (role cast to
-     *         EmployeeBusinessEnum) or null when the user is not a member.
-     */
-    /**
-     * Every member of a business with the account behind each membership, oldest first.
+     * Every account that works for a business, oldest first.
      *
      * @param Businesses $business The business whose team is listed.
-     * @return Collection<int, EmployeeBusiness> Memberships with the user loaded; empty when the business has no members.
+     * @return Collection<int, User> Member accounts; empty when the business has no members.
      */
     public function employees(Businesses $business): Collection
     {
-        return EmployeeBusiness::query()
-            ->with('user')
-            ->where('businesses_id', $business->id)
+        return User::query()
+            ->where('business_id', $business->id)
             ->orderBy('id')
             ->get();
     }
 
     /**
-     * Membership of a user in a business.
+     * The business role of a user, when the user works for that business.
      *
      * @param User $user The account to look up.
      * @param Businesses $business The business to look up.
-     * @return EmployeeBusiness|null The membership with its role, or null when the account is not a member.
+     * @return UserRoleEnum|null The user's business.* role, or null when the account
+     *         is not a business member of that business.
      */
-    public function membership(User $user, Businesses $business): ?EmployeeBusiness
+    public function membership(User $user, Businesses $business): ?UserRoleEnum
     {
-        return EmployeeBusiness::query()
-            ->where('user_id', $user->id)
-            ->where('businesses_id', $business->id)
-            ->first();
+        if ($user->business_id !== $business->id || ! $user->role->isBusinessAccount()) {
+            return null;
+        }
+
+        return $user->role;
     }
 
     /**
-     * Lists every business an account is a member of, with the business loaded.
+     * The businesses an account works for, as a list for the login response.
      *
-     * Links whose business was soft-deleted are skipped, so each entry always
-     * has a usable business.
+     * A business member has at most one business. Soft-deleted businesses are
+     * skipped, so each entry is always usable.
      *
-     * @param User $user The account whose memberships are listed.
-     * @return Collection<int, EmployeeBusiness> One link per membership; empty
-     *         when the account belongs to no existing business.
+     * @param User $user The account whose businesses are listed.
+     * @return Collection<int, Businesses> Zero or one business; empty for user and
+     *         super admin accounts and for members whose business was removed.
      */
     public function memberships(User $user): Collection
     {
-        return EmployeeBusiness::query()
-            ->with('businesses')
-            ->where('user_id', $user->id)
-            ->whereHas('businesses')
+        if ($user->business_id === null || ! $user->role->isBusinessAccount()) {
+            return collect();
+        }
+
+        return Businesses::query()
+            ->whereKey($user->business_id)
             ->get();
     }
-
-
 }

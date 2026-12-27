@@ -272,7 +272,7 @@
         "/business/register": {
             "post": {
                 "operationId": "business.register",
-                "summary": "Register a business partner: create the owner user account, the\nbusiness profile, and the OWNER employee link in one atomic service\ncall. Input is fully validated by BusinessRegisterRequest before this\nmethod runs; any persistence failure is caught, logged, and answered\nwith a generic 500 \u2014 no exception reaches the router and no partial\nrecords remain (the service transaction rolls back)",
+                "summary": "Register a business partner: create the owner user account, the\nbusiness profile, and the owner's business link in one atomic service\ncall. Input is fully validated by BusinessRegisterRequest before this\nmethod runs; any persistence failure is caught, logged, and answered\nwith a generic 500 \u2014 no exception reaches the router and no partial\nrecords remain (the service transaction rolls back)",
                 "tags": [
                     "Business"
                 ],
@@ -288,7 +288,7 @@
                 },
                 "responses": {
                     "201": {
-                        "description": "Owner account, business profile and OWNER membership created in one transaction; the owner receives a verification code by email.",
+                        "description": "Owner account and business profile created in one transaction; the owner receives a verification code by email.",
                         "content": {
                             "application/json": {
                                 "schema": {
@@ -8238,7 +8238,16 @@
                         "type": "string"
                     },
                     "role": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "user",
+                            "super_admin",
+                            "business.owner",
+                            "business.operations",
+                            "business.mechanic",
+                            "business.driver",
+                            "business.warehouse"
+                        ]
                     }
                 },
                 "required": [
@@ -8292,7 +8301,16 @@
                                 "type": "string"
                             },
                             "role": {
-                                "type": "string"
+                                "type": "string",
+                                "enum": [
+                                    "user",
+                                    "super_admin",
+                                    "business.owner",
+                                    "business.operations",
+                                    "business.mechanic",
+                                    "business.driver",
+                                    "business.warehouse"
+                                ]
                             },
                             "birthday": {
                                 "type": [
@@ -9764,7 +9782,16 @@
                         "type": "string"
                     },
                     "role": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "user",
+                            "super_admin",
+                            "business.owner",
+                            "business.operations",
+                            "business.mechanic",
+                            "business.driver",
+                            "business.warehouse"
+                        ]
                     },
                     "birthday": {
                         "type": [

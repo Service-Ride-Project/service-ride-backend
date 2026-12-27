@@ -2,16 +2,14 @@
 
 namespace Database\Seeders;
 
-use App\Enums\EmployeeBusinessEnum;
 use App\Enums\CheckoutResultEnum;
 use App\Enums\OrderShopStatusEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\Businesses;
 use App\Models\Category;
 use App\Models\Courier;
 use App\Models\Discount;
-use App\Models\EmployeeBusiness;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductVariant;
@@ -143,20 +141,18 @@ class DemoMarketplaceSeeder extends Seeder
         $this->product($sejahtera, $category, 'Velg Racing 15 inci', 'velg-15', 720000, 6);
 
         $baru = $this->business('toko-baru', 'Toko Baru', -6.9300, 107.6200);
-        $this->member($baru, 'owner-unverified', EmployeeBusinessEnum::Owner, unverified: true);
+        $this->member($baru, 'owner-unverified', UserRoleEnum::BusinessOwner, unverified: true);
 
         $diblokir = $this->business('toko-diblokir', 'Toko Diblokir', -6.9000, 107.6300);
         $this->product($diblokir, $category, 'Produk Tersisa', 'produk-tersisa', 99000, 8);
-        $this->member($diblokir, 'owner-blocked', EmployeeBusinessEnum::Owner, blocked: true);
+        $this->member($diblokir, 'owner-blocked', UserRoleEnum::BusinessOwner, blocked: true);
 
-        $this->member($bengkel, 'owner-bengkel', EmployeeBusinessEnum::Owner);
-        $this->member($bengkel, 'warehouse', EmployeeBusinessEnum::Warehouse);
-        $this->member($bengkel, 'mechanic', EmployeeBusinessEnum::Mechanic);
-        $this->member($sejahtera, 'ban-owner', EmployeeBusinessEnum::Owner);
+        $this->member($bengkel, 'owner-bengkel', UserRoleEnum::BusinessOwner);
+        $this->member($bengkel, 'warehouse', UserRoleEnum::BusinessWarehouse);
+        $this->member($bengkel, 'mechanic', UserRoleEnum::BusinessMechanic);
+        $this->member($sejahtera, 'ban-owner', UserRoleEnum::BusinessOwner);
 
-        $multi = $this->user('multi-owner', UserAccountRoleEnum::Business);
-        EmployeeBusiness::query()->create(['user_id' => $multi->id, 'businesses_id' => $bengkel->id, 'role' => EmployeeBusinessEnum::Operations]);
-        EmployeeBusiness::query()->create(['user_id' => $multi->id, 'businesses_id' => $sejahtera->id, 'role' => EmployeeBusinessEnum::Owner]);
+        $this->member($bengkel, 'multi-operations', UserRoleEnum::BusinessOperations);
 
         return [
             'bengkel' => $bengkel,
@@ -322,7 +318,7 @@ class DemoMarketplaceSeeder extends Seeder
      */
     private function shopper(string $key, int $balance, bool $verified, bool $withAddress = true, ?UserStatusEnum $status = null): User
     {
-        $user = $this->user($key, UserAccountRoleEnum::User, unverified: ! $verified, status: $status);
+        $user = $this->user($key, UserRoleEnum::User, unverified: ! $verified, status: $status);
 
         if ($withAddress) {
             UserAddress::factory()->create(['user_id' => $user->id, 'name' => 'Rumah', 'latitude' => -6.9150, 'longitude' => 107.6120]);
@@ -343,26 +339,28 @@ class DemoMarketplaceSeeder extends Seeder
      */
     private function superAdmin(): User
     {
-        return $this->user('superadmin', UserAccountRoleEnum::SuperAdmin);
+        return $this->user('superadmin', UserRoleEnum::SuperAdmin);
     }
 
     /**
      * Create a demo account with the given role and state.
      *
      * @param string $key Local part of the demo email.
-     * @param UserAccountRoleEnum $role Account role.
+     * @param UserRoleEnum $role Account role.
      * @param bool $unverified Whether the email is left unconfirmed.
      * @param UserStatusEnum|null $status Status override; null keeps the factory default.
+     * @param Businesses|null $business Business the account works for; required for business.* roles.
      * @return User The created account.
      */
-    private function user(string $key, UserAccountRoleEnum $role, bool $unverified = false, ?UserStatusEnum $status = null): User
+    private function user(string $key, UserRoleEnum $role, bool $unverified = false, ?UserStatusEnum $status = null, ?Businesses $business = null): User
     {
         $factory = User::factory();
-        $factory = match ($role) {
-            UserAccountRoleEnum::Business => $factory->business(),
-            UserAccountRoleEnum::SuperAdmin => $factory->superAdmin(),
-            default => $factory,
-        };
+        if ($business !== null) {
+            $factory = $factory->member($business, $role);
+        }
+        if ($role === UserRoleEnum::SuperAdmin) {
+            $factory = $factory->superAdmin();
+        }
         if ($unverified) {
             $factory = $factory->unverified();
         }
@@ -381,15 +379,14 @@ class DemoMarketplaceSeeder extends Seeder
      *
      * @param Businesses $business Business to join.
      * @param string $key Local part of the demo email.
-     * @param EmployeeBusinessEnum $role Role inside the business.
+     * @param UserRoleEnum $role Business staff role, one of the business.* cases.
      * @param bool $unverified Whether the account email is unconfirmed.
      * @param bool $blocked Whether the account is blocked.
      * @return void
      */
-    private function member(Businesses $business, string $key, EmployeeBusinessEnum $role, bool $unverified = false, bool $blocked = false): void
+    private function member(Businesses $business, string $key, UserRoleEnum $role, bool $unverified = false, bool $blocked = false): void
     {
-        $user = $this->user($key, UserAccountRoleEnum::Business, unverified: $unverified, status: $blocked ? UserStatusEnum::Blocked : null);
-        EmployeeBusiness::query()->create(['user_id' => $user->id, 'businesses_id' => $business->id, 'role' => $role]);
+        $this->user($key, $role, unverified: $unverified, status: $blocked ? UserStatusEnum::Blocked : null, business: $business);
     }
 
     /**
@@ -403,7 +400,7 @@ class DemoMarketplaceSeeder extends Seeder
     private function advance(Order $order, Businesses $business, OrderShopStatusEnum $target): void
     {
         $slice = $order->refresh()->shops()->where('business_id', $business->id)->firstOrFail();
-        $staff = EmployeeBusiness::query()->where('businesses_id', $business->id)->where('role', EmployeeBusinessEnum::Owner)->firstOrFail()->user;
+        $staff = User::query()->where('business_id', $business->id)->where('role', UserRoleEnum::BusinessOwner)->firstOrFail();
 
         $stages = [OrderShopStatusEnum::Packed, OrderShopStatusEnum::Shipped, OrderShopStatusEnum::Delivered];
         foreach ($stages as $stage) {

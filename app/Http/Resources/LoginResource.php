@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Businesses;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
@@ -33,9 +34,9 @@ class LoginResource extends JsonResource
             'not_verified_email' => (bool) $this->resource['not_verified_email'],
             'user' => UserResource::make($this->resource['user'])->toArray($request),
             'businesses' => $this->resource['memberships']
-                ->map(fn ($link): array => BusinessSummaryResource::make([
-                    'business' => $link->businesses,
-                    'role' => $link->role,
+                ->map(fn (Businesses $business): array => BusinessSummaryResource::make([
+                    'business' => $business,
+                    'role' => $this->resource['user']->role,
                 ])->toArray($request))
                 ->values()
                 ->all(),

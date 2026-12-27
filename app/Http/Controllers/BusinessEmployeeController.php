@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EmployeeBusinessEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Http\Controllers\Concerns\HandlesCatalogRequests;
 use App\Http\Resources\EmployeeResource;
 use App\Services\BusinessService;
@@ -49,14 +48,14 @@ class BusinessEmployeeController extends Controller
         $user = $request->user();
         $role = null;
 
-        if ($user->role !== UserAccountRoleEnum::SuperAdmin) {
+        if ($user->role !== UserRoleEnum::SuperAdmin) {
             $membership = $this->businesses->membership($user, $business);
 
             if ($membership === null) {
                 return $this->errorResponse('business.access.not_member', Response::HTTP_FORBIDDEN);
             }
 
-            $role = $membership->role->wire();
+            $role = $membership->wire();
         }
 
         return $this->itemResponse($request, 'business.employee.role_retrieved', [
@@ -85,10 +84,10 @@ class BusinessEmployeeController extends Controller
 
         $user = $request->user();
 
-        if ($user->role !== UserAccountRoleEnum::SuperAdmin) {
+        if ($user->role !== UserRoleEnum::SuperAdmin) {
             $membership = $this->businesses->membership($user, $business);
 
-            if ($membership === null || $membership->role !== EmployeeBusinessEnum::Owner) {
+            if ($membership !== UserRoleEnum::BusinessOwner) {
                 return $this->errorResponse('business.employee.owner_only', Response::HTTP_FORBIDDEN);
             }
         }

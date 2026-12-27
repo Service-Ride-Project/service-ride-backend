@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\GenderEnum;
 use App\Enums\UploadKindEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Models\User;
 use App\Models\UploadList;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -60,15 +60,15 @@ class UserProfileTest extends TestCase
 
     public function test_business_account_reports_its_business_role_kind(): void
     {
-        $owner = User::factory()->business()->create();
+        $owner = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
         Passport::actingAs($owner);
 
-        $this->getJson('/api/user')->assertOk()->assertJsonPath('data.role', 'business');
+        $this->getJson('/api/user')->assertOk()->assertJsonPath('data.role', 'business.owner');
     }
 
     public function test_super_admin_reports_its_role_kind(): void
     {
-        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $staff = User::factory()->create(['role' => UserRoleEnum::SuperAdmin]);
         Passport::actingAs($staff);
 
         $this->getJson('/api/user')->assertOk()->assertJsonPath('data.role', 'super_admin');

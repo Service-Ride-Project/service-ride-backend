@@ -2,15 +2,13 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
 use App\Enums\OtpPurposeEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
 use App\Jobs\SendBusinessWelcomeJob;
 use App\Jobs\SendOtpJob;
 use App\Mail\OtpMail;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\OtpCode;
 use App\Models\User;
 use App\Services\OtpService;
@@ -191,13 +189,9 @@ class VerificationFlowTest extends TestCase
     public function test_business_owner_verification_queues_welcome_email(): void
     {
         Queue::fake();
-        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
+        $user = $this->pendingUser(['role' => UserRoleEnum::BusinessOwner]);
         $business = $this->business();
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Owner,
-        ]);
+        $user->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessOwner]);
         $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
 
         $this->withHeaders($this->bearer($user))
@@ -205,7 +199,7 @@ class VerificationFlowTest extends TestCase
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_owner')
             ->assertJsonPath('data.business.slug', 'bengkit-ab12cd34ef')
-            ->assertJsonPath('data.business.role', 'owner');
+            ->assertJsonPath('data.business.role', 'business.owner');
 
         Queue::assertPushed(SendBusinessWelcomeJob::class, 1);
     }
@@ -213,20 +207,16 @@ class VerificationFlowTest extends TestCase
     public function test_business_employee_verification_queues_nothing(): void
     {
         Queue::fake();
-        $user = $this->pendingUser(['role' => UserAccountRoleEnum::Business]);
+        $user = $this->pendingUser(['role' => UserRoleEnum::BusinessOwner]);
         $business = $this->business();
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Mechanic,
-        ]);
+        $user->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessMechanic]);
         $this->issueOtp($user, OtpPurposeEnum::VerifyEmail);
 
         $this->withHeaders($this->bearer($user))
             ->postJson('/api/email/verification/confirm', ['otp' => '123456'])
             ->assertStatus(200)
             ->assertJsonPath('data.profile', 'business_employee')
-            ->assertJsonPath('data.business.role', 'mechanic');
+            ->assertJsonPath('data.business.role', 'business.mechanic');
 
         Queue::assertNothingPushed();
     }

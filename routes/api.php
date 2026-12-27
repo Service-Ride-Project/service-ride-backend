@@ -82,7 +82,7 @@ Route::middleware('auth:api')->group(function (): void {
             });
 
         // Business catalog. business.staff resolves the slug (404 unknown) and
-        // requires an OWNER or WAREHOUSE membership (403 otherwise); Service Ride
+        // requires a business.owner or business.warehouse role (403 otherwise); Service Ride
         // staff accounts pass for moderation. The create routes additionally require
         // a business account so new rows always belong to a real business.
         Route::prefix('business/{slug}')

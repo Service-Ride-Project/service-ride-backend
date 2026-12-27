@@ -2,12 +2,10 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\FeeTypeEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Enums\WalletTransactionTypeEnum;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Models\Wallet;
@@ -198,7 +196,7 @@ class WalletFlowTest extends TestCase
 
     public function test_personal_wallet_endpoints_reject_business_accounts(): void
     {
-        $user = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
+        $user = User::factory()->create(['role' => UserRoleEnum::BusinessOwner]);
 
         $this->withHeaders($this->bearer($user))->getJson('/api/wallet')
             ->assertStatus(422)
@@ -208,19 +206,11 @@ class WalletFlowTest extends TestCase
     public function test_business_wallet_requires_ownership(): void
     {
         $business = $this->businessWith('bengkit-own');
-        $owner = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
-        $mechanic = User::factory()->create(['role' => UserAccountRoleEnum::Business]);
+        $owner = User::factory()->create(['role' => UserRoleEnum::BusinessOwner]);
+        $mechanic = User::factory()->create(['role' => UserRoleEnum::BusinessOwner]);
         $stranger = User::factory()->create();
-        EmployeeBusiness::create([
-            'user_id' => $owner->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Owner,
-        ]);
-        EmployeeBusiness::create([
-            'user_id' => $mechanic->id,
-            'businesses_id' => $business->id,
-            'role' => EmployeeBusinessEnum::Mechanic,
-        ]);
+        $owner->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessOwner]);
+        $mechanic->update(['business_id' => $business->id, 'role' => UserRoleEnum::BusinessMechanic]);
 
         $this->withHeaders($this->bearer($owner))->getJson('/api/business/bengkit-own/wallet')
             ->assertStatus(200)

@@ -2,8 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\FeeTypeEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -28,7 +28,7 @@ class SuperAdminPaymentMethodTest extends TestCase
 
         $this->assertNotNull(app(ClientRepository::class)->createPersonalAccessGrantClient('Test Personal Access Client'));
 
-        $admin = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $admin = User::factory()->create(['role' => UserRoleEnum::SuperAdmin]);
         $shopper = User::factory()->create();
 
         $this->adminHeaders = ['Authorization' => 'Bearer '.$admin->createToken('api')->accessToken];

@@ -2,8 +2,9 @@
 
 namespace Database\Factories;
 
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UserStatusEnum;
+use App\Models\Businesses;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -35,7 +36,7 @@ class UserFactory extends Factory
             'email_verified_at' => now(),
             'status' => UserStatusEnum::Verified->value,
             'password' => static::$password ??= Hash::make('password'),
-            'role' => UserAccountRoleEnum::User,
+            'role' => UserRoleEnum::User,
             'remember_token' => Str::random(10),
         ];
     }
@@ -66,14 +67,17 @@ class UserFactory extends Factory
     }
 
     /**
-     * Account of the business kind (staff of a business, not a shopper).
+     * Account linked to a business as one of its staff.
      *
-     * @return static A factory state with the business role.
+     * @param Businesses $business Business the account works for.
+     * @param UserRoleEnum $role Business staff role, one of the business.* cases.
+     * @return static A factory state linking the account to the business with that role.
      */
-    public function business(): static
+    public function member(Businesses $business, UserRoleEnum $role = UserRoleEnum::BusinessOwner): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserAccountRoleEnum::Business,
+            'role' => $role,
+            'business_id' => $business->id,
         ]);
     }
 
@@ -85,7 +89,7 @@ class UserFactory extends Factory
     public function superAdmin(): static
     {
         return $this->state(fn (array $attributes) => [
-            'role' => UserAccountRoleEnum::SuperAdmin,
+            'role' => UserRoleEnum::SuperAdmin,
         ]);
     }
 }

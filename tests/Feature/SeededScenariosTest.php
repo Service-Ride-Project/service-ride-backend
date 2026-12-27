@@ -2,9 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\CheckoutResultEnum;
 use App\Enums\OrderStatusEnum;
-use App\Enums\UserAccountRoleEnum;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\UploadList;
@@ -72,7 +72,7 @@ class SeededScenariosTest extends TestCase
         $this->login('blocked')->assertForbidden();
 
         $this->login('superadmin')->assertOk()->assertJsonPath('data.user.role', 'super_admin');
-        $this->assertSame(UserAccountRoleEnum::SuperAdmin, User::query()->where('email', 'superadmin@demo.test')->firstOrFail()->role);
+        $this->assertSame(UserRoleEnum::SuperAdmin, User::query()->where('email', 'superadmin@demo.test')->firstOrFail()->role);
     }
 
     public function test_unverified_account_is_gated_from_feature_routes(): void
@@ -82,15 +82,13 @@ class SeededScenariosTest extends TestCase
             ->assertForbidden();
     }
 
-    public function test_multi_business_owner_sees_each_membership_at_login(): void
+    public function test_business_member_sees_its_single_business_at_login(): void
     {
-        $response = $this->login('multi-owner')->assertOk();
+        $response = $this->login('multi-operations')->assertOk();
 
-        $this->assertCount(2, $response->json('data.businesses'));
-        $this->assertEqualsCanonicalizing(
-            ['bengkel-maju-jaya', 'ban-sejahtera'],
-            array_column($response->json('data.businesses'), 'slug'),
-        );
+        $this->assertCount(1, $response->json('data.businesses'));
+        $response->assertJsonPath('data.businesses.0.slug', 'bengkel-maju-jaya')
+            ->assertJsonPath('data.businesses.0.role', 'business.operations');
     }
 
     public function test_business_owner_with_no_products_still_logs_in_but_is_unverified(): void

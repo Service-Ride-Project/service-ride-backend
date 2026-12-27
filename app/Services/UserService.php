@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\GenderEnum;
+use App\Enums\UserRoleEnum;
 use App\Enums\UploadKindEnum;
 use App\Enums\UserStatusEnum;
 use App\Models\User;
@@ -40,6 +41,7 @@ class UserService
             'name' => $name,
             'email' => $email,
             'password' => Hash::make($password),
+            'role' => UserRoleEnum::User,
         ]);
 
         return $user;

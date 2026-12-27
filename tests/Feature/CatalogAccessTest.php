@@ -2,9 +2,8 @@
 
 namespace Tests\Feature;
 
-use App\Enums\EmployeeBusinessEnum;
+use App\Enums\UserRoleEnum;
 use App\Models\Businesses;
-use App\Models\EmployeeBusiness;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\ClientRepository;
@@ -58,14 +57,10 @@ class CatalogAccessTest extends TestCase
     /**
      * A business account linked to a business with the given staff role.
      */
-    private function member(EmployeeBusinessEnum $role, int $businessId): User
+    private function member(UserRoleEnum $role, int $businessId): User
     {
-        $user = User::factory()->business()->create();
-        EmployeeBusiness::create([
-            'user_id' => $user->id,
-            'businesses_id' => $businessId,
-            'role' => $role,
-        ]);
+        $user = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
+        $user->update(['business_id' => $businessId, 'role' => $role]);
 
         return $user;
     }
@@ -80,8 +75,8 @@ class CatalogAccessTest extends TestCase
     public function test_owner_and_warehouse_may_read_and_write(): void
     {
         // The two roles the owner specified are the only staff roles allowed.
-        foreach ([EmployeeBusinessEnum::Owner, EmployeeBusinessEnum::Warehouse] as $role) {
-            $business = $this->makeBusiness('bengkit-'.$role->wire(), 'Bengkit '.$role->wire());
+        foreach ([UserRoleEnum::BusinessOwner, UserRoleEnum::BusinessWarehouse] as $role) {
+            $business = $this->makeBusiness('bengkit-'.strtolower($role->name), 'Bengkit '.$role->wire());
             $user = $this->member($role, $business->id);
 
             $this->withHeaders($this->headers($user))
@@ -99,7 +94,7 @@ class CatalogAccessTest extends TestCase
     public function test_other_staff_roles_are_refused(): void
     {
         // Operations and mechanic memberships exist but hold no catalog power.
-        $mechanic = $this->member(EmployeeBusinessEnum::Mechanic, $this->business->id);
+        $mechanic = $this->member(UserRoleEnum::BusinessMechanic, $this->business->id);
 
         $this->withHeaders($this->headers($mechanic))
             ->getJson('/api/business/bengkit-access/categories')
@@ -114,7 +109,7 @@ class CatalogAccessTest extends TestCase
     public function test_non_member_business_account_is_refused(): void
     {
         // A business account without a membership row is not part of this shop.
-        $stranger = User::factory()->business()->create();
+        $stranger = User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create();
 
         $this->withHeaders($this->headers($stranger))
             ->getJson('/api/business/bengkit-access/categories')
@@ -126,7 +121,7 @@ class CatalogAccessTest extends TestCase
     {
         // The slug is resolved before any role check, so nobody learns the
         // business exists or not by probing roles.
-        $owner = $this->member(EmployeeBusinessEnum::Owner, $this->business->id);
+        $owner = $this->member(UserRoleEnum::BusinessOwner, $this->business->id);
         $staff = User::factory()->superAdmin()->create();
 
         $this->withHeaders($this->headers($owner))
@@ -185,7 +180,7 @@ class CatalogAccessTest extends TestCase
             'longitude' => 106.9,
             'postal_code' => '40116',
         ]);
-        $owner = $this->member(EmployeeBusinessEnum::Owner, $other->id);
+        $owner = $this->member(UserRoleEnum::BusinessOwner, $other->id);
 
         $this->withHeaders($this->headers($owner))
             ->getJson('/api/business/bengkit-access/categories')
@@ -193,11 +188,11 @@ class CatalogAccessTest extends TestCase
             ->assertJsonPath('message', __('business.access.not_member'));
     }
 
-    public function test_super_admin_needs_no_membership_row(): void
+    public function test_super_admin_needs_no_business_link(): void
     {
         // Staff accounts skip the membership lookup entirely.
         $staff = User::factory()->superAdmin()->create();
-        $this->assertDatabaseMissing('employee_business', ['user_id' => $staff->id]);
+        $this->assertNull($staff->business_id);
 
         $this->withHeaders($this->headers($staff))
             ->getJson('/api/business/bengkit-access/categories')

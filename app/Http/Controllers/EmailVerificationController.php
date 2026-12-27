@@ -2,10 +2,9 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\EmployeeBusinessEnum;
 use App\Enums\OtpCheckResultEnum;
 use App\Enums\OtpPurposeEnum;
-use App\Enums\UserAccountRoleEnum;
+use App\Enums\UserRoleEnum;
 use App\Http\Requests\EmailVerificationConfirmRequest;
 use App\Http\Resources\VerifyEmailResource;
 use App\Jobs\SendBusinessWelcomeJob;
@@ -113,14 +112,14 @@ class EmailVerificationController extends Controller
         $profile = 'individual';
         $access = null;
 
-        if ($user->role === UserAccountRoleEnum::SuperAdmin) {
+        if ($user->role === UserRoleEnum::SuperAdmin) {
             $profile = 'super_admin';
-        } elseif ($user->role === UserAccountRoleEnum::Business) {
-            $link = $businessService->employeeLink($user);
-            if ($link !== null) {
-                $isOwner = $link->role === EmployeeBusinessEnum::Owner;
+        } elseif ($user->role->isBusinessAccount()) {
+            $business = $businessService->memberships($user)->first();
+            if ($business !== null) {
+                $isOwner = $user->role === UserRoleEnum::BusinessOwner;
                 $profile = $isOwner ? 'business_owner' : 'business_employee';
-                $access = ['business' => $link->businesses, 'role' => $link->role];
+                $access = ['business' => $business, 'role' => $user->role];
             }
         }
 

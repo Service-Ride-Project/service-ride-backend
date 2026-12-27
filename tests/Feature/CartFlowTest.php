@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Enums\UserRoleEnum;
 use App\Enums\ProductStatusEnum;
 use App\Models\Businesses;
 use App\Models\Category;
@@ -231,7 +232,7 @@ class CartFlowTest extends TestCase
 
     public function test_business_accounts_cannot_use_the_cart(): void
     {
-        $businessUser = $this->bearer(User::factory()->business()->create());
+        $businessUser = $this->bearer(User::factory()->state(['role' => UserRoleEnum::BusinessOwner])->create());
         $product = $this->product('Barang');
 
         $this->withHeaders($businessUser)->getJson('/api/cart')->assertStatus(403);
