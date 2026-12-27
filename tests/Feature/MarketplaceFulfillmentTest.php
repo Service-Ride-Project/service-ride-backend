@@ -6,6 +6,7 @@ use App\Enums\EmployeeBusinessEnum;
 use App\Enums\OrderStatusEnum;
 use App\Enums\ProductStatusEnum;
 use App\Enums\UploadKindEnum;
+use App\Enums\UserStatusEnum;
 use App\Enums\UserAccountRoleEnum;
 use App\Models\Businesses;
 use App\Models\Category;
@@ -248,12 +249,84 @@ class MarketplaceFulfillmentTest extends TestCase
         $this->advance($ownerB, $shopB, $sliceB, 'delivered')->assertOk();
 
         $order->refresh();
+        $this->assertSame(OrderStatusEnum::Delivered, $order->status);
+        $this->assertNull($order->completed_at);
+        $this->assertSame(0.0, $this->balanceOf($shopB), 'delivery alone does not pay the businesses');
+        $this->assertSame(200000.0, $this->escrowBalance());
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+
+        $order->refresh();
         $this->assertSame(OrderStatusEnum::Completed, $order->status);
         $this->assertNotNull($order->completed_at);
 
         $this->assertSame(100000.0, $this->balanceOf($shopA));
         $this->assertSame(100000.0, $this->balanceOf($shopB));
         $this->assertSame(0.0, $this->escrowBalance());
+    }
+
+    public function test_confirmation_is_refused_before_delivery_and_only_works_once(): void
+    {
+        [$shop, $owner] = $this->shop('theta', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('marketplace.order.not_confirmable'));
+
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $this->asHeaders($this->shopperHeaders)->postJson("/api/orders/{$order->id}/confirm")->assertOk();
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(422);
+
+        $this->assertSame(100000.0, $this->balanceOf($shop));
+        $this->assertSame(OrderStatusEnum::Completed, $order->refresh()->status);
+    }
+
+    public function test_another_shopper_cannot_confirm_an_order(): void
+    {
+        [$shop, $owner] = $this->shop('iota', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $this->asHeaders($this->bearer(User::factory()->create()))
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(404);
+        $this->assertSame(OrderStatusEnum::Delivered, $order->refresh()->status);
+    }
+
+    public function test_platform_staff_can_complete_a_delivered_order_for_a_dispute(): void
+    {
+        [$shop, $owner] = $this->shop('kappa', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $this->asHeaders($this->bearer($staff))
+            ->postJson("/api/super-admin/orders/{$order->id}/confirm")
+            ->assertOk();
+
+        $this->assertSame(OrderStatusEnum::Completed, $order->refresh()->status);
+        $this->assertSame(100000.0, $this->balanceOf($shop));
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/super-admin/orders/{$order->id}/confirm")
+            ->assertStatus(403);
     }
 
     public function test_completed_order_files_an_invoice_in_the_upload_register(): void
@@ -310,4 +383,71 @@ class MarketplaceFulfillmentTest extends TestCase
         $this->assertSame(UserAccountRoleEnum::User, $this->shopper->fresh()->role);
     }
 
+    public function test_checkout_files_the_order_invoice_before_completion(): void
+    {
+        [$shop] = $this->shop('gamma', 100000, 1);
+        $order = $this->checkout([$shop]);
+
+        $this->assertSame(OrderStatusEnum::Paid, $order->status);
+        $entry = UploadList::query()->where('uploadable_id', $order->id)->where('uploadable_type', Order::class)->firstOrFail();
+        $this->assertSame(UploadKindEnum::OrderInvoice, $entry->kind);
+    }
+
+    public function test_buyer_downloads_their_order_invoice_as_a_pdf(): void
+    {
+        [$shop] = $this->shop('delta', 100000, 1);
+        $order = $this->checkout([$shop]);
+
+        $response = $this->asHeaders($this->shopperHeaders)->get("/api/orders/{$order->id}/invoice");
+
+        $response->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $response->headers->get('Content-Type'));
+        $this->assertStringStartsWith('%PDF', $response->streamedContent());
+    }
+
+    public function test_another_shopper_cannot_download_an_order_invoice(): void
+    {
+        [$shop] = $this->shop('epsilon', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $stranger = User::factory()->create();
+
+        $this->asHeaders($this->bearer($stranger))
+            ->get("/api/orders/{$order->id}/invoice")
+            ->assertStatus(404);
+    }
+
+    public function test_seller_downloads_only_their_own_shop_invoice(): void
+    {
+        [$shopA, $ownerA] = $this->shop('zeta-a', 100000, 1);
+        [$shopB] = $this->shop('zeta-b', 50000, 1);
+        $order = $this->checkout([$shopA, $shopB]);
+        $sliceA = $this->shopSlice($order, $shopA);
+
+        $response = $this->asHeaders($ownerA)
+            ->get("/api/business/{$shopA->slug}/orders/{$sliceA->id}/invoice");
+
+        $response->assertOk();
+        $this->assertStringStartsWith('%PDF', $response->streamedContent());
+        $entry = UploadList::query()->where('kind', UploadKindEnum::ShopInvoice->value)->firstOrFail();
+        $this->assertSame($sliceA->id, $entry->uploadable_id);
+
+        $this->asHeaders($ownerA)
+            ->get("/api/business/{$shopB->slug}/orders/{$sliceA->id}/invoice")
+            ->assertStatus(403);
+    }
+
+    public function test_platform_staff_downloads_any_order_invoice_and_shoppers_cannot(): void
+    {
+        [$shop] = $this->shop('eta', 100000, 1);
+        $order = $this->checkout([$shop]);
+
+        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $this->asHeaders($this->bearer($staff))
+            ->get("/api/super-admin/orders/{$order->id}/invoice")
+            ->assertOk();
+
+        $this->asHeaders($this->shopperHeaders)
+            ->get("/api/super-admin/orders/{$order->id}/invoice")
+            ->assertStatus(403);
+    }
 }

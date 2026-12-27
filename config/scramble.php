@@ -60,8 +60,10 @@ return [
          * Description rendered on the home page of the API documentation (`/docs/api`).
          */
         'description' => 'Service Ride super app API. All endpoints return JSON. Authenticated '
-            .'endpoints require an OAuth2 bearer access token issued by the login endpoints; '
-            .'unverified accounts may authenticate but are flagged in the login response.',
+            .'endpoints require an OAuth2 bearer access token issued by POST /api/login, which serves every account kind; '
+            .'unverified accounts may authenticate but are flagged in the login response. '
+            .'Until the email address is verified, only logout and the email verification endpoints are available; '
+            .'blocked accounts are refused everywhere.',
     ],
 
     'ui' => [

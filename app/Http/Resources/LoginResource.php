@@ -2,29 +2,27 @@
 
 namespace App\Http\Resources;
 
-use App\Enums\EmployeeBusinessEnum;
-use App\Models\Businesses;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Laravel\Passport\PersonalAccessTokenResult;
 
 /**
- * Response payload issued by both login endpoints.
+ * Response payload of POST /api/login, identical for every account kind.
  *
- * Keeps the individual and business login shapes identical; the business
- * block only appears when the login was scoped to a business.
+ * The businesses list is empty for accounts without a business membership.
  *
- * @property array{token: PersonalAccessTokenResult, user: User, not_verified_email: bool, access?: array{business: Businesses, role: EmployeeBusinessEnum}} $resource
+ * @property array{token: PersonalAccessTokenResult, user: User, not_verified_email: bool, memberships: Collection} $resource
  */
 class LoginResource extends JsonResource
 {
     /**
      * @param Request $request The incoming request.
-     * @return array<string, mixed> access_token/token_type/expires_in,
+     * @return array<string, mixed> access_token, token_type, expires_in,
      *         not_verified_email (true = client must route to the
-     *         resend-verification screen), the user block, and — for business
-     *         logins only — the business block with the member role.
+     *         resend-verification screen), user {id, name, email, role} and
+     *         businesses, one {business_id, name, slug, role} per membership.
      */
     public function toArray(Request $request): array
     {
@@ -34,10 +32,13 @@ class LoginResource extends JsonResource
             'expires_in' => (int) $this->resource['token']->expiresIn,
             'not_verified_email' => (bool) $this->resource['not_verified_email'],
             'user' => UserResource::make($this->resource['user'])->toArray($request),
-            'business' => $this->when(
-                isset($this->resource['access']),
-                fn (): array => BusinessSummaryResource::make($this->resource['access'])->toArray($request),
-            ),
+            'businesses' => $this->resource['memberships']
+                ->map(fn ($link): array => BusinessSummaryResource::make([
+                    'business' => $link->businesses,
+                    'role' => $link->role,
+                ])->toArray($request))
+                ->values()
+                ->all(),
         ];
     }
 }

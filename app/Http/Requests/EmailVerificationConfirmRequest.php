@@ -5,10 +5,10 @@ namespace App\Http\Requests;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
-class VerificationTokenRequest extends FormRequest
+class EmailVerificationConfirmRequest extends FormRequest
 {
     /**
-     * Public magic-link endpoints: the token itself is the credential.
+     * Authorization is handled by the auth:api middleware on the route.
      */
     public function authorize(): bool
     {
@@ -21,7 +21,7 @@ class VerificationTokenRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'token' => 'required|string|size:36',
+            'otp' => 'required|string|digits:6',
         ];
     }
 }

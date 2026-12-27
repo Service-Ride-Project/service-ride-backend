@@ -18,6 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'business.staff' => \App\Http\Middleware\EnsureBusinessStaff::class,
             'account' => \App\Http\Middleware\EnsureAccountRole::class,
+            'account.verified' => \App\Http\Middleware\EnsureAccountVerified::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

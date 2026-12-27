@@ -90,7 +90,7 @@ class UserService
     }
 
     /**
-     * Confirms the user's email address after a valid verify_email token.
+     * Confirms the user's email address after the account's verification code was redeemed.
      *
      * @param User $user The account whose email was just verified.
      * @return User The same saved instance: email_verified_at set to now and,
@@ -109,7 +109,7 @@ class UserService
     }
 
     /**
-     * Sets a new password after a consumed forgot_password token.
+     * Sets a new password after a password reset code was redeemed.
      *
      * @param User $user The target account.
      * @param string $password Plain-text new password; hashed by the model's
@@ -123,27 +123,4 @@ class UserService
 
         return $user;
     }
-
-    /**
-     * Applies a confirmed email change from a consumed change_email token.
-     *
-     * @param User $user The account being changed.
-     * @param string $newEmail The new address, already proven by delivering
-     *        the magic link to it, so it is marked verified immediately.
-     * @return User The same saved instance; a Pending account is promoted to
-     *         Verified, Blocked is never touched.
-     */
-    public function changeEmail(User $user, string $newEmail): User
-    {
-        $user->email = $newEmail;
-        $user->email_verified_at = now();
-        if ((int) $user->status === UserStatusEnum::Pending->value) {
-            $user->status = UserStatusEnum::Verified->value;
-        }
-        $user->save();
-
-        return $user;
-    }
-
-
 }

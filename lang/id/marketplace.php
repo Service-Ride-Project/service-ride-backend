@@ -59,5 +59,8 @@ return [
         'insufficient_balance' => 'Saldo wallet Anda tidak cukup untuk pesanan ini. Silakan top up terlebih dahulu.',
         'unusable_discount' => 'Salah satu kode diskon tidak lagi dapat digunakan.',
         'not_cancellable' => 'Pesanan ini tidak dapat dibatalkan lagi.',
+        'confirmed' => 'Terima kasih! Pesanan telah selesai dan penjual telah dibayarkan.',
+        'not_confirmable' => 'Pesanan ini belum menunggu konfirmasi. Pesanan harus sudah terkirim dan hanya dapat dikonfirmasi sekali.',
+        'confirmed_by_platform' => 'Pesanan diselesaikan oleh platform dan penjual telah dibayarkan.',
     ],
 ];

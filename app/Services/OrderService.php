@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Enums\CheckoutResultEnum;
 use App\Enums\CourierHistoryStatusEnum;
 use App\Enums\DiscountTypeEnum;
+use App\Enums\OrderConfirmResultEnum;
 use App\Enums\OrderShopAdvanceResultEnum;
 use App\Enums\OrderShopStatusEnum;
 use App\Enums\OrderStatusEnum;
@@ -139,6 +140,8 @@ class OrderService
             $this->writeShopSlices($order, $groups, $applied);
             $this->consumeStock($groups);
             $this->consumeQuota($applied);
+
+            GenerateOrderInvoiceJob::dispatch($order->id)->afterCommit();
 
             $cart?->items()->delete();
 
@@ -322,13 +325,39 @@ class OrderService
             }
 
             if ($target === OrderShopStatusEnum::Delivered && $this->everyShopDelivered($order)) {
-                $this->completeOrder($order);
+                $order->update(['status' => OrderStatusEnum::Delivered]);
             }
 
             return [
                 'status' => OrderShopAdvanceResultEnum::Ok,
                 'shop' => $locked->refresh()->load(['items', 'courierHistories']),
             ];
+        });
+    }
+
+    /**
+     * Confirm that a delivered order was received: completes it and releases
+     * the escrow to the businesses.
+     *
+     * @param Order $order Order to confirm; its status is re-read under a row lock.
+     * @return OrderConfirmResultEnum Ok when the order was delivered and is now completed;
+     *         InvalidTransition when it is not in the delivered state (not yet delivered,
+     *         already completed, or cancelled or refunded).
+     * @throws \Throwable When a payout or write fails; the transaction rolls back and
+     *         the order stays delivered.
+     */
+    public function confirmReceipt(Order $order): OrderConfirmResultEnum
+    {
+        return DB::transaction(function () use ($order): OrderConfirmResultEnum {
+            $locked = Order::query()->whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($locked->status !== OrderStatusEnum::Delivered) {
+                return OrderConfirmResultEnum::InvalidTransition;
+            }
+
+            $this->completeOrder($locked);
+
+            return OrderConfirmResultEnum::Ok;
         });
     }
 
@@ -389,8 +418,8 @@ class OrderService
     }
 
     /**
-     * Mark the order completed, pay every business its share from escrow and
-     * queue the invoice. Runs inside the caller's transaction.
+     * Mark the order completed and pay every business its share from escrow.
+     * Runs inside the caller's transaction.
      *
      * @param Order $order The order whose last slice was just delivered.
      * @return void
@@ -420,7 +449,6 @@ class OrderService
             );
         }
 
-        GenerateOrderInvoiceJob::dispatch($order->id)->afterCommit();
     }
 
     /**

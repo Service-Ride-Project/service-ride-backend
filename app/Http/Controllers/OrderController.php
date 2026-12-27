@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\CheckoutResultEnum;
+use App\Enums\OrderConfirmResultEnum;
 use App\Http\Controllers\Concerns\HandlesCatalogRequests;
 use App\Http\Requests\OrderCheckoutRequest;
 use App\Http\Resources\OrderResource;
@@ -107,6 +108,45 @@ class OrderController extends Controller
         }
 
         return $this->itemResponse($request, 'marketplace.order.detail', OrderResource::make($found));
+    }
+
+    /**
+     * Confirm that a delivered order was received, completing it.
+     *
+     * Completing releases the escrow to every business in the order and makes
+     * the order final.
+     *
+     * @param Request $request Authenticated shopper.
+     * @param int $order Order id from the path.
+     * @return JsonResponse 200 with the completed order; 404 when the order is not
+     *         the caller's; 422 when it is not delivered yet or already confirmed;
+     *         500 when the payout fails (nothing changed).
+     */
+    #[OpenApiResponse(200, 'Thank you: the order is complete and the sellers have been paid. The order can no longer change.', type: 'array{message: string, data: OrderResource}')]
+    #[OpenApiResponse(404, 'No such order exists on this account.', type: 'array{message: string}')]
+    #[OpenApiResponse(422, 'The order has not been delivered yet, or it was already confirmed.', type: 'array{message: string}')]
+    #[OpenApiResponse(500, 'Server error; nothing was paid. Safe to retry.', type: 'array{message: string}')]
+    public function confirm(Request $request, int $order): JsonResponse
+    {
+        $found = $this->orders->findOwned($request->user(), $order);
+
+        if ($found === null) {
+            return $this->errorResponse('marketplace.order.not_found', Response::HTTP_NOT_FOUND);
+        }
+
+        try {
+            $result = $this->orders->confirmReceipt($found);
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->errorResponse('marketplace.failed', Response::HTTP_INTERNAL_SERVER_ERROR);
+        }
+
+        if ($result !== OrderConfirmResultEnum::Ok) {
+            return $this->errorResponse('marketplace.order.not_confirmable', Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return $this->itemResponse($request, 'marketplace.order.confirmed', OrderResource::make($found->refresh()->load(['shops.items', 'shops.courier'])));
     }
 
     /**

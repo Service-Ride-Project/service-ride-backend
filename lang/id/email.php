@@ -1,23 +1,19 @@
 <?php
 
 return [
-    'verify_email' => [
-        'subject' => 'Verifikasi alamat email Anda',
-        'heading' => 'Verifikasi pendaftaran Service Ride Anda',
-        'intro' => 'Kami menerima percobaan pendaftaran Service Ride. Silakan konfirmasi alamat email Anda dengan menekan tombol di bawah.',
-        'action' => 'Verifikasi alamat email',
-    ],
-    'forgot_password' => [
-        'subject' => 'Atur ulang kata sandi Anda',
-        'heading' => 'Atur ulang kata sandi Service Ride Anda',
-        'intro' => 'Kami menerima permintaan pengaturan ulang kata sandi. Tekan tombol di bawah untuk memilih kata sandi baru.',
-        'action' => 'Atur ulang kata sandi',
-    ],
-    'change_email' => [
-        'subject' => 'Konfirmasi alamat email baru Anda',
-        'heading' => 'Konfirmasi email Service Ride baru Anda',
-        'intro' => 'Kami menerima permintaan perubahan alamat email akun Anda. Tekan tombol di bawah untuk mengonfirmasi perubahan tersebut.',
-        'action' => 'Konfirmasi email baru',
+    'otp' => [
+        'verify_email' => [
+            'subject' => 'Kode verifikasi Service Ride Anda',
+            'heading' => 'Verifikasi alamat email Anda',
+            'intro' => 'Masukkan kode di bawah ini pada aplikasi Service Ride untuk memverifikasi alamat email Anda.',
+        ],
+        'password_reset' => [
+            'subject' => 'Kode atur ulang kata sandi Service Ride Anda',
+            'heading' => 'Atur ulang kata sandi Service Ride Anda',
+            'intro' => 'Kami menerima permintaan pengaturan ulang kata sandi. Masukkan kode di bawah ini pada aplikasi Service Ride untuk melanjutkan.',
+        ],
+        'code_label' => 'Kode satu kali Anda',
+        'disclaimer' => 'Jika Anda tidak meminta ini, abaikan email ini. Kode akan kedaluwarsa dalam :minutes menit dan hanya dapat digunakan satu kali.',
     ],
     'business_welcome' => [
         'subject' => 'Bisnis Anda berhasil terdaftar di Service Ride',
@@ -29,7 +25,6 @@ return [
         'closing' => 'Segera lengkapi verifikasi perizinan agar bisnis Anda tetap aktif di Service Ride.',
     ],
     'greeting' => 'Halo :name,',
-    'disclaimer' => 'Jika Anda tidak meminta namun menerima email ini, abaikan saja. Tautan akan tetap aktif selama :minutes menit dan hanya dapat digunakan satu kali.',
     'tagline' => 'Service Ride, solusi layanan tanpa ribet dengan semua fitur yang Anda butuhkan.',
     'copyright' => '© :year Service Ride. Seluruh hak cipta dilindungi.',
 ];

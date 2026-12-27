@@ -35,6 +35,32 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
+     * Document the 403 that the account verification gate adds to a feature route.
+     *
+     * Appends the gate wording to an existing 403 description so the operation
+     * keeps a single 403 entry; otherwise adds one.
+     *
+     * @param Operation $operation The operation of a route behind the account.verified middleware.
+     */
+    private function documentAccountGate(Operation $operation): void
+    {
+        $gate = 'Also returned when the account is blocked or its email address is not verified yet; '
+            .'verify the email address with the email verification endpoints first.';
+
+        foreach ($operation->responses as $response) {
+            if ($response instanceof OpenApiResponse && (int) $response->code === 403) {
+                $response->setDescription(trim($response->description.' '.$gate));
+
+                return;
+            }
+        }
+
+        $operation->responses[] = OpenApiResponse::make(403)
+            ->setDescription('The account is blocked, or its email address is not verified yet. '
+                .'Verify the email address with the email verification endpoints first.');
+    }
+
+    /**
      * Fill the gaps OpenAPI generation cannot infer from signatures alone.
      *
      * Sets the document title and rewrites every auto-generated 429 response
@@ -52,6 +78,10 @@ class AppServiceProvider extends ServiceProvider
                 $document->info->title = 'Service Ride API';
             })
             ->withOperationTransformers(function (Operation $operation, RouteInfo $routeInfo): void {
+                if (in_array('account.verified', $routeInfo->route->gatherMiddleware(), true)) {
+                    $this->documentAccountGate($operation);
+                }
+
                 foreach ($routeInfo->route->gatherMiddleware() as $middleware) {
                     if (! is_string($middleware) || ! Str::startsWith($middleware, 'throttle:')) {
                         continue;

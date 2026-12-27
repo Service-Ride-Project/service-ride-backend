@@ -23,7 +23,7 @@ return new class extends Migration
             // Frozen list: [{discount_id, name, type, value, amount, scope_order_shop_id|null}]
             $table->jsonb('applied_discounts')->nullable();
             // App\Enums\OrderStatusEnum (int-backed):
-            // 1 pending_payment | 2 paid | 3 processing | 4 completed | 5 cancelled | 6 refunded.
+            // 1 pending_payment | 2 paid | 3 processing | 4 delivered | 5 completed | 6 cancelled | 7 refunded.
             $table->unsignedTinyInteger('status')->default(1);
             $table->timestamp('paid_at')->nullable();
             $table->timestamp('cancelled_at')->nullable();

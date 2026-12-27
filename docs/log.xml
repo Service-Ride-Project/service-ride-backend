@@ -905,5 +905,250 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-27T22:52:38+07:00" author="assistant" task="replace magic-link verification and reset with one-time codes; add the verified-account gate">
+        <summary>
+            Email verification and password reset now use six-digit one-time codes instead of email links, following the
+            owner request for a hybrid Android and web app. Codes are hashed, expire after 10 minutes and lock after 5 wrong
+            attempts. Verification is sent and confirmed by the signed-in account; password reset is requested, checked and
+            then redeemed together with the new password. A new account.verified middleware answers 403 for blocked or
+            unverified accounts on every feature route; logout, GET /api/user and the verification endpoints stay open.
+            Login keeps its existing behaviour. The magic-link classes, the verification_code table and the change-email
+            confirmation endpoint (which nothing issued) are removed.
+        </summary>
+        <files>
+            <file path="app/Enums/VerificationCodeForEnum.php" change="deleted">Magic-link purposes, replaced by OtpPurposeEnum.</file>
+            <file path="app/Http/Controllers/AuthController.php" change="modified">Register sends the verification code; forgot-password and resend moved out.</file>
+            <file path="app/Http/Controllers/BusinessController.php" change="modified">Business registration queues the verification code email.</file>
+            <file path="app/Http/Controllers/VerificationController.php" change="deleted">Magic-link consumer endpoints removed.</file>
+            <file path="app/Http/Requests/ForgotPasswordResetRequest.php" change="deleted">Magic-link reset request removed.</file>
+            <file path="app/Http/Requests/VerificationTokenRequest.php" change="deleted">Magic-link token request removed.</file>
+            <file path="app/Http/Resources/VerifyEmailResource.php" change="modified">Docblock wording for the OTP flow.</file>
+            <file path="app/Jobs/SendVerificationCodeJob.php" change="deleted">Magic-link job removed.</file>
+            <file path="app/Mail/VerificationCodeMail.php" change="deleted">Magic-link mailable removed.</file>
+            <file path="app/Models/VerificationCode.php" change="deleted">verification_code model removed.</file>
+            <file path="app/Services/UserService.php" change="modified">changeEmail removed (no issuer); docblocks updated.</file>
+            <file path="app/Services/VerificationCodeService.php" change="deleted">verification_code query owner removed.</file>
+            <file path="bootstrap/app.php" change="modified">Registers the account.verified middleware alias.</file>
+            <file path="database/migrations/2026_12_26_045158_create_verification_code_table.php" change="deleted">Create migration removed in place (never migrated).</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the OTP files; magic-link entries removed.</file>
+            <file path="docs/memory.xml" change="modified">Magic-link decisions marked superseded; OTP, endpoint and gate decisions recorded.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with scramble:export after the endpoint change.</file>
+            <file path="lang/en/auth.php" change="modified">OTP, access-gate and password reset messages; link messages removed.</file>
+            <file path="lang/en/email.php" change="modified">OTP email wording; magic-link groups removed.</file>
+            <file path="lang/id/auth.php" change="modified">Indonesian OTP, access-gate and password reset messages.</file>
+            <file path="lang/id/email.php" change="modified">Indonesian OTP email wording.</file>
+            <file path="resources/views/emails/verification-code.blade.php" change="deleted">Magic-link email template removed.</file>
+            <file path="routes/api.php" change="modified">OTP endpoints; feature routes wrapped in account.verified; magic-link routes removed.</file>
+            <file path="routes/web.php" change="modified">Dev preview moved to /dev/email-preview/otp.</file>
+            <file path="tests/Feature/AuthFlowTest.php" change="modified">Resend tests removed; register and forgot-password assertions use OTP jobs.</file>
+            <file path="tests/Feature/VerificationFlowTest.php" change="modified">Rewritten for OTP verification, lockout, feature gate and password reset.</file>
+            <file path="tests/Feature/WalletFlowTest.php" change="modified">Unused import removed.</file>
+            <file path="app/Enums/OtpCheckResultEnum.php" change="added">Check result of an OTP submission: Valid, Invalid, Exhausted.</file>
+            <file path="app/Enums/OtpPurposeEnum.php" change="added">Purpose of an OTP: verify_email (1), password_reset (2).</file>
+            <file path="app/Http/Controllers/EmailVerificationController.php" change="added">Signed-in email verification: send and confirm by OTP, owner welcome trigger.</file>
+            <file path="app/Http/Controllers/PasswordResetController.php" change="added">Password reset by OTP: forgot, verifyCode, reset.</file>
+            <file path="app/Http/Middleware/EnsureAccountVerified.php" change="added">account.verified gate: 403 for blocked or unverified accounts.</file>
+            <file path="app/Http/Requests/EmailVerificationConfirmRequest.php" change="added">Validates the six-digit verification code.</file>
+            <file path="app/Http/Requests/PasswordResetRequest.php" change="added">Email, code, new password and confirmation for the reset.</file>
+            <file path="app/Http/Requests/PasswordResetVerifyRequest.php" change="added">Email and code for the code check step.</file>
+            <file path="app/Jobs/SendOtpJob.php" change="added">Queued job: issues a code and mails it synchronously.</file>
+            <file path="app/Mail/OtpMail.php" change="added">Mailable carrying the six-digit code (not queued).</file>
+            <file path="app/Models/OtpCode.php" change="added">otp_codes model with purpose enum cast; code_hash hidden.</file>
+            <file path="app/Services/OtpService.php" change="added">Issue, validate and redeem OTPs; 10-minute expiry, 5 attempts, hashed codes.</file>
+            <file path="database/migrations/2026_12_27_154736_create_otp_codes_table.php" change="added">otp_codes table with user FK, purpose, code hash, attempts, expiry, used.</file>
+            <file path="resources/views/emails/otp.blade.php" change="added">Email template showing the one-time code.</file>
+        </files>
+        <verification>
+            php -l on every changed PHP file; php artisan test: 148 passed, 1230 assertions (sqlite in memory). New cases
+            cover the lockout after five wrong codes, expired and wrong codes, the send replacing an older code, the gate for
+            unverified and blocked accounts, owner welcome, password reset check then redeem, and a wrong reset code leaving
+            the password unchanged. scramble:export regenerated docs/openapi.json (50 paths, 65 operations); the export still
+            reports the 17 pre-existing warnings about missing dev database tables and LoginResource.
+            NOT verified: a real mail transport (the test suite fakes mail), a real queue worker (QUEUE_CONNECTION is sync in tests),
+            and the frontend screens for entering codes. Not added: per-route 403 annotations for the account.verified gate in
+            the OpenAPI contract.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T23:20:00+07:00" author="assistant" task="document the account verification gate in the api contract">
+        <summary>
+            Routes behind the account.verified middleware now carry a 403 in the generated contract. The operation
+            transformer in AppServiceProvider appends the gate wording to an existing 403 or adds one. The API
+            description in config/scramble.php states that until the email is verified only logout and the email
+            verification endpoints are available. docs/openapi.json was regenerated with scramble:export; it was not
+            edited by hand.
+        </summary>
+        <files>
+            <file path="app/Providers/AppServiceProvider.php" change="modified">Operation transformer documents the 403 of account.verified routes.</file>
+            <file path="config/scramble.php" change="modified">API description states the unverified-account limits.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated; 403 added to gated feature operations.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 148 passed, 1243 assertions (sqlite in memory); scramble:export
+            ran with the same 17 pre-existing warnings; xmllint --noout docs/*.xml passed. Not verified against a real
+            client; the contract describes the 403 but no consumer has exercised it yet.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T23:55:00+07:00" author="assistant" task="unify login into one endpoint for every account kind">
+        <summary>
+            Login now uses the single POST /api/login for individual, business and staff accounts, as the original
+            spec asked. The business login (/business/{slug}/login) and the staff login (/super-admin/login) endpoints
+            and their 422 wrong-door refusals are removed. The response has one shape: the user with its role and the
+            list of business memberships. Business access is checked per request on the business routes, so the token
+            is no longer tied to one business. SuperAdminController was deleted because login was its only method.
+            The unused login messages were removed from lang/en and lang/id. The API description and docs/openapi.json
+            were updated.
+        </summary>
+        <files>
+            <file path="app/Http/Controllers/AuthController.php" change="modified">Single login for every kind; returns memberships.</file>
+            <file path="app/Http/Controllers/BusinessController.php" change="modified">login(slug) removed; register kept.</file>
+            <file path="app/Http/Controllers/SuperAdminController.php" change="deleted">Its only method was the staff login.</file>
+            <file path="app/Http/Resources/LoginResource.php" change="modified">One shape for every kind with a businesses list.</file>
+            <file path="app/Services/BusinessService.php" change="modified">memberships(user) lists memberships for login.</file>
+            <file path="routes/api.php" change="modified">/login is the only login route; per-kind routes removed.</file>
+            <file path="lang/en/auth.php" change="modified">Wrong-door and business lookup messages removed.</file>
+            <file path="lang/id/auth.php" change="modified">Wrong-door and business lookup messages removed.</file>
+            <file path="config/scramble.php" change="modified">API description names POST /api/login.</file>
+            <file path="tests/Feature/AuthFlowTest.php" change="modified">Business login tests now use /api/login and check memberships; token scope test added.</file>
+            <file path="tests/Feature/AccountRoleFlowTest.php" change="modified">Staff and role tests use /api/login.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated: per-kind login paths removed.</file>
+            <file path="docs/architecture.xml" change="modified">Login inventory updated; SuperAdminController entry removed.</file>
+            <file path="docs/memory.xml" change="modified">Three-endpoint decision superseded; single-login decision recorded.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 149 passed, 1237 assertions (sqlite in memory); scramble:export
+            ran with the same 17 pre-existing warnings; xmllint --noout docs/*.xml. Not verified: the frontend login screen
+            and the business welcome email, which still links to the frontend page {FRONTEND_URL}/business/{slug}/login.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T00:10:00+07:00" author="assistant" task="require automatic per-topic commits in the agents guide">
+        <summary>
+            The owner had to ask for commits by hand twice, and the last change went into one mixed commit. The Git
+            Commits section of AGENTS.md now makes commits mandatory: commit as soon as a requested, verified task
+            changes files, one logical topic per commit, docs committed with the topic that caused them. A splitting
+            rule covers files shared by two topics: stage only the topic's hunks, and if a clean split is impossible,
+            do not commit and ask the owner. The rule is also saved to memory for later sessions.
+        </summary>
+        <files>
+            <file path="AGENTS.md" change="modified">Cadence rewritten as mandatory per-topic commits; splitting rule added.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            Documentation-only change. xmllint --noout docs/*.xml checked; the rule text was read back after the edit.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T01:30:00+07:00" author="assistant" task="issue printable invoices at checkout and add invoice downloads for buyers, sellers and platform staff">
+        <summary>
+            Invoices are now issued when the order is placed rather than when it completes, so every paid order has a
+            printable document. Three PDF download endpoints were added: the buyer downloads the invoice of an order
+            they placed, business staff download the invoice of their own shop slice, and platform staff download any
+            order invoice. A shop invoice is a separate document with that slice's goods, shipping, discounts and total.
+            The invoice template now shows the paid date and takes its totals from the document being rendered. An
+            invoice missing from the register (for example an order placed before this change) is rendered on first
+            request.
+        </summary>
+        <files>
+            <file path="app/Enums/UploadKindEnum.php" change="modified">ShopInvoice=3 added.</file>
+            <file path="app/Services/OrderInvoiceService.php" change="modified">generateForShop added; totals passed to the template.</file>
+            <file path="app/Services/OrderService.php" change="modified">Invoice queued at checkout after commit.</file>
+            <file path="app/Http/Controllers/InvoiceController.php" change="added">Order, shop and platform PDF downloads.</file>
+            <file path="resources/views/pdf/order-invoice.blade.php" change="modified">Paid date, per-document totals, loops the shops passed in.</file>
+            <file path="routes/api.php" change="modified">Invoice routes for the buyer, business staff and super admin.</file>
+            <file path="tests/Feature/MarketplaceFulfillmentTest.php" change="modified">Checkout filing and the three download audiences tested.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the three PDF operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for InvoiceController, the shop invoice and the test.</file>
+            <file path="docs/memory.xml" change="modified">Decision: invoices at checkout and the three download audiences.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 154 passed, 1283 assertions (sqlite in memory). The PDF
+            tests check the %PDF signature and the content type. scramble:export ran with 18 warnings: the 17 existing
+            ones about missing dev database tables plus UploadList, which is the same missing-table warning. xmllint
+            --noout docs/*.xml passed. Not verified: a rendered layout in a browser print dialog.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T02:30:00+07:00" author="assistant" task="add buyer receipt confirmation and platform confirmation for delivered orders">
+        <summary>
+            An order is no longer completed automatically when its last shop slice is delivered. It becomes Delivered and waits
+            for the buyer to confirm receipt, which completes it and pays each business from escrow. Platform staff can confirm
+            a delivered order on the buyer's behalf for dispute resolution. The order status values shifted: Delivered was
+            inserted at 4, so Completed is now 5, Cancelled 6 and Refunded 7.
+        </summary>
+        <files>
+            <file path="app/Enums/OrderStatusEnum.php" change="modified">Delivered=4 added; later values shifted by one.</file>
+            <file path="app/Enums/OrderConfirmResultEnum.php" change="added">Ok and InvalidTransition results of a confirmation.</file>
+            <file path="app/Services/OrderService.php" change="modified">Delivery stops at Delivered; confirmReceipt completes under a row lock.</file>
+            <file path="app/Http/Controllers/OrderController.php" change="modified">Buyer confirm endpoint.</file>
+            <file path="app/Http/Controllers/SuperAdminOrderController.php" change="added">Platform confirm endpoint for dispute resolution.</file>
+            <file path="app/Http/Controllers/BusinessOrderController.php" change="modified">Wording of the seller endpoint and the order status it leads to.</file>
+            <file path="routes/api.php" change="modified">Confirm routes for the buyer (5 per minute) and platform staff (10 per minute).</file>
+            <file path="lang/en/marketplace.php" change="modified">Confirmation messages.</file>
+            <file path="lang/id/marketplace.php" change="modified">Confirmation messages in Indonesian.</file>
+            <file path="database/migrations/2026_12_26_192613_create_orders_table.php" change="modified">Status mapping comment updated.</file>
+            <file path="tests/Feature/MarketplaceFulfillmentTest.php" change="modified">Completion after confirmation, refused confirmations, another shopper, platform confirmation.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the two confirm operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new enum and controller and the changed summaries.</file>
+            <file path="docs/memory.xml" change="modified">Decision: buyer confirmation completes the order.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 157 passed, 1335 assertions (sqlite in memory). scramble:export
+            ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml passed. Existing databases
+            need migrate:fresh because the status values shifted; the migration was edited in place as before. Not verified:
+            a seller's real delivery flow through a courier integration.
+        </verification>
+    </entry>
+
+    <entry timestamp="2026-12-28T03:30:00+07:00" author="assistant" task="add factories and a demo seeder covering every account and order state">
+        <summary>
+            Factories now build accounts in each lifecycle state (unverified, blocked, business, super admin) and the
+            marketplace records (businesses, categories, products with draft, archived, out-of-stock, used and variant
+            states, variants, addresses, couriers, discounts). DemoMarketplaceSeeder fills them with a scenario set and
+            creates orders through the real services, so every order state (Paid, Processing, Delivered, Completed,
+            Refunded) exists with its invoice filed. The seeder runs only in the local and testing environments. A
+            scenario test checks the seeded logins, the unverified gate, order states, invoices and checkout refusals.
+            The seeded cancellation produces Refunded: the Cancelled status value is never written, which was noted
+            for review.
+        </summary>
+        <files>
+            <file path="database/factories/UserFactory.php" change="modified">Default verified status; states unverified, blocked, business, superAdmin.</file>
+            <file path="database/factories/BusinessesFactory.php" change="added">Business factory.</file>
+            <file path="database/factories/CategoryFactory.php" change="added">Category factory.</file>
+            <file path="database/factories/ProductFactory.php" change="added">Product factory with status, stock, used and variant states.</file>
+            <file path="database/factories/ProductVariantFactory.php" change="added">Variant factory with inactive state.</file>
+            <file path="database/factories/UserAddressFactory.php" change="added">Address factory.</file>
+            <file path="database/factories/CourierFactory.php" change="added">Courier factory with inactive state.</file>
+            <file path="database/factories/DiscountFactory.php" change="added">Discount factory with fixed, exhausted and expired states.</file>
+            <file path="database/factories/EmployeeBusinessFactory.php" change="added">Membership factory with role state.</file>
+            <file path="database/seeders/DemoMarketplaceSeeder.php" change="added">Scenario seeder for local and testing.</file>
+            <file path="database/seeders/DatabaseSeeder.php" change="modified">Calls the demo seeder.</file>
+            <file path="app/Models/Businesses.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Category.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Product.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/ProductVariant.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/UserAddress.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Courier.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Discount.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/EmployeeBusiness.php" change="modified">HasFactory trait.</file>
+            <file path="tests/Feature/SeededScenariosTest.php" change="added">Checks the demo seed scenarios.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the factories, the seeder, the test and the trait.</file>
+            <file path="docs/memory.xml" change="modified">Decision: demo data comes from the seeder and runs locally only.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on each changed file; php artisan test: 165 passed, 1372 assertions (sqlite in memory). The seeder was
+            run on a throwaway sqlite database with migrate:fresh --seed: 13 accounts, 7 orders in the states Paid,
+            Processing, Delivered, Completed and Refunded, 7 invoices, 10 products, 4 businesses, 5 discount codes. The
+            OpenAPI contract is unchanged, so no regeneration was needed. xmllint --noout docs/*.xml passed. Not verified:
+            invoice PDFs opened by hand from the demo run.
+        </verification>
+    </entry>
+
 </log>
 
