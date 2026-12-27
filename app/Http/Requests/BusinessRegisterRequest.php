@@ -34,7 +34,6 @@ class BusinessRegisterRequest extends FormRequest
             'business' => 'required|array',
             'business.name' => 'required|string|max:255',
             'business.desc' => 'nullable|string',
-            'business.logo' => 'nullable|string|max:255',
             'business.province_id' => 'required|integer|min:1',
             'business.city_id' => 'required|integer|min:1',
             'business.full_address' => 'required|string',

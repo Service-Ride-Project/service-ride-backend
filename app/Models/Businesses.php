@@ -14,7 +14,6 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property-read string $slug
  * @property-read string $name
  * @property-read string|null $desc
- * @property-read string|null $logo
  * @property-read int $province_id
  * @property-read int $city_id
  * @property-read string $full_address
