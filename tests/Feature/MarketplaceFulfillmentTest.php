@@ -249,12 +249,84 @@ class MarketplaceFulfillmentTest extends TestCase
         $this->advance($ownerB, $shopB, $sliceB, 'delivered')->assertOk();
 
         $order->refresh();
+        $this->assertSame(OrderStatusEnum::Delivered, $order->status);
+        $this->assertNull($order->completed_at);
+        $this->assertSame(0.0, $this->balanceOf($shopB), 'delivery alone does not pay the businesses');
+        $this->assertSame(200000.0, $this->escrowBalance());
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed');
+
+        $order->refresh();
         $this->assertSame(OrderStatusEnum::Completed, $order->status);
         $this->assertNotNull($order->completed_at);
 
         $this->assertSame(100000.0, $this->balanceOf($shopA));
         $this->assertSame(100000.0, $this->balanceOf($shopB));
         $this->assertSame(0.0, $this->escrowBalance());
+    }
+
+    public function test_confirmation_is_refused_before_delivery_and_only_works_once(): void
+    {
+        [$shop, $owner] = $this->shop('theta', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(422)
+            ->assertJsonPath('message', __('marketplace.order.not_confirmable'));
+
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $this->asHeaders($this->shopperHeaders)->postJson("/api/orders/{$order->id}/confirm")->assertOk();
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(422);
+
+        $this->assertSame(100000.0, $this->balanceOf($shop));
+        $this->assertSame(OrderStatusEnum::Completed, $order->refresh()->status);
+    }
+
+    public function test_another_shopper_cannot_confirm_an_order(): void
+    {
+        [$shop, $owner] = $this->shop('iota', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $this->asHeaders($this->bearer(User::factory()->create()))
+            ->postJson("/api/orders/{$order->id}/confirm")
+            ->assertStatus(404);
+        $this->assertSame(OrderStatusEnum::Delivered, $order->refresh()->status);
+    }
+
+    public function test_platform_staff_can_complete_a_delivered_order_for_a_dispute(): void
+    {
+        [$shop, $owner] = $this->shop('kappa', 100000, 1);
+        $order = $this->checkout([$shop]);
+        $slice = $this->shopSlice($order, $shop);
+        foreach (['packed', 'shipped', 'delivered'] as $stage) {
+            $this->advance($owner, $shop, $slice, $stage)->assertOk();
+        }
+
+        $staff = User::factory()->create(['role' => UserAccountRoleEnum::SuperAdmin]);
+        $this->asHeaders($this->bearer($staff))
+            ->postJson("/api/super-admin/orders/{$order->id}/confirm")
+            ->assertOk();
+
+        $this->assertSame(OrderStatusEnum::Completed, $order->refresh()->status);
+        $this->assertSame(100000.0, $this->balanceOf($shop));
+
+        $this->asHeaders($this->shopperHeaders)
+            ->postJson("/api/super-admin/orders/{$order->id}/confirm")
+            ->assertStatus(403);
     }
 
     public function test_completed_order_files_an_invoice_in_the_upload_register(): void

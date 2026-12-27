@@ -59,5 +59,8 @@ return [
         'insufficient_balance' => 'Your wallet balance is not enough for this order. Top up first.',
         'unusable_discount' => 'One of the discount codes can no longer be used.',
         'not_cancellable' => 'This order can no longer be cancelled.',
+        'confirmed' => 'Thank you! The order is complete and the sellers have been paid.',
+        'not_confirmable' => 'This order is not waiting for confirmation. It must be delivered first and can be confirmed only once.',
+        'confirmed_by_platform' => 'The order was completed by the platform and the sellers have been paid.',
     ],
 ];

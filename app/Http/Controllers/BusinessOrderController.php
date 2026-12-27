@@ -71,9 +71,9 @@ class BusinessOrderController extends Controller
      * @param int $shop Order slice id from the path.
      * @return JsonResponse 200 with the updated slice; 404 unknown slice; 422 when the
      *         slice is not one step before the requested stage. Delivering the last slice
-     *         completes the order and pays the business from escrow.
+     *         the business is paid from escrow only after the buyer confirms receipt.
      */
-    #[OpenApiResponse(200, 'The slice moved to the requested stage; the order completes when its last slice is delivered.', type: 'array{message: string, data: BusinessOrderShopResource}')]
+    #[OpenApiResponse(200, 'The slice moved to the requested stage; the order then waits for confirmation from the buyer once its last slice is delivered.', type: 'array{message: string, data: BusinessOrderShopResource}')]
     #[OpenApiResponse(422, 'The slice cannot move to that stage yet, or the order was already cancelled.', type: 'array{message: string}')]
     #[OpenApiResponse(404, 'No order slice with that id belongs to this business.', type: 'array{message: string}')]
     #[OpenApiResponse(500, 'Server error; the stage was not changed and no payout was made. Safe to retry.', type: 'array{message: string}')]

@@ -16,6 +16,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProductImageController;
 use App\Http\Controllers\ProductVariantController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\SuperAdminOrderController;
 use App\Http\Controllers\SuperAdminPaymentMethodController;
 use App\Http\Controllers\UserAddressController;
 use App\Http\Controllers\WalletController;
@@ -131,6 +132,7 @@ Route::middleware('auth:api')->group(function (): void {
             Route::get('/orders/{order}', [OrderController::class, 'show']);
             Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
             Route::get('/orders/{order}/invoice', [InvoiceController::class, 'order']);
+            Route::post('/orders/{order}/confirm', [OrderController::class, 'confirm'])->middleware('throttle:5,1');
         });
 
         // Platform administration: super admin accounts only.
@@ -139,6 +141,7 @@ Route::middleware('auth:api')->group(function (): void {
             ->group(function (): void {
                 Route::get('/payment-methods', [SuperAdminPaymentMethodController::class, 'index']);
             Route::get('/orders/{order}/invoice', [InvoiceController::class, 'platform']);
+            Route::post('/orders/{order}/confirm', [SuperAdminOrderController::class, 'confirm'])->middleware('throttle:10,1');
                 Route::post('/payment-methods', [SuperAdminPaymentMethodController::class, 'store'])->middleware('throttle:10,1');
                 Route::patch('/payment-methods/{method}', [SuperAdminPaymentMethodController::class, 'update'])->middleware('throttle:10,1');
             });

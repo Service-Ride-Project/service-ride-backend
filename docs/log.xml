@@ -1073,5 +1073,37 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T02:30:00+07:00" author="assistant" task="add buyer receipt confirmation and platform confirmation for delivered orders">
+        <summary>
+            An order is no longer completed automatically when its last shop slice is delivered. It becomes Delivered and waits
+            for the buyer to confirm receipt, which completes it and pays each business from escrow. Platform staff can confirm
+            a delivered order on the buyer's behalf for dispute resolution. The order status values shifted: Delivered was
+            inserted at 4, so Completed is now 5, Cancelled 6 and Refunded 7.
+        </summary>
+        <files>
+            <file path="app/Enums/OrderStatusEnum.php" change="modified">Delivered=4 added; later values shifted by one.</file>
+            <file path="app/Enums/OrderConfirmResultEnum.php" change="added">Ok and InvalidTransition results of a confirmation.</file>
+            <file path="app/Services/OrderService.php" change="modified">Delivery stops at Delivered; confirmReceipt completes under a row lock.</file>
+            <file path="app/Http/Controllers/OrderController.php" change="modified">Buyer confirm endpoint.</file>
+            <file path="app/Http/Controllers/SuperAdminOrderController.php" change="added">Platform confirm endpoint for dispute resolution.</file>
+            <file path="app/Http/Controllers/BusinessOrderController.php" change="modified">Wording of the seller endpoint and the order status it leads to.</file>
+            <file path="routes/api.php" change="modified">Confirm routes for the buyer (5 per minute) and platform staff (10 per minute).</file>
+            <file path="lang/en/marketplace.php" change="modified">Confirmation messages.</file>
+            <file path="lang/id/marketplace.php" change="modified">Confirmation messages in Indonesian.</file>
+            <file path="database/migrations/2026_12_26_192613_create_orders_table.php" change="modified">Status mapping comment updated.</file>
+            <file path="tests/Feature/MarketplaceFulfillmentTest.php" change="modified">Completion after confirmation, refused confirmations, another shopper, platform confirmation.</file>
+            <file path="docs/openapi.json" change="modified">Regenerated with the two confirm operations.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the new enum and controller and the changed summaries.</file>
+            <file path="docs/memory.xml" change="modified">Decision: buyer confirmation completes the order.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on the changed PHP files; php artisan test: 157 passed, 1335 assertions (sqlite in memory). scramble:export
+            ran with 18 warnings, all about missing dev database tables. xmllint --noout docs/*.xml passed. Existing databases
+            need migrate:fresh because the status values shifted; the migration was edited in place as before. Not verified:
+            a seller's real delivery flow through a courier integration.
+        </verification>
+    </entry>
+
 </log>
 
