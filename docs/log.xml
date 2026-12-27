@@ -623,7 +623,7 @@
         <verification>php artisan test: 31 passed / 201 assertions / 0 failed - the wallet tests assert the exact lang strings (wallet.unavailable, wallet.below_min, wallet.insufficient...) and JSON wire tokens, so their unchanged pass proves the enum swap kept the contract byte-identical; php -l clean on the four changed/created PHP files; xmllint on docs XML.</verification>
     </entry>
 
-<entry timestamp="2026-12-27T19:40:00+07:00" author="owner" task="retune commit attribution to one assistant credit per five">
+    <entry timestamp="2026-12-27T19:40:00+07:00" author="owner" task="retune commit attribution to one assistant credit per five">
         <summary>
             The alternating-author rule credited Qwen-Coder too often (every assistant-led commit).
             The owner wants roughly 1 assistant credit per 5 commits, at random positions inside each
@@ -639,7 +639,7 @@
         <verification>git log -15 with author and committer fields confirms the current window already carries 4 Qwen-Coder-authored commits, so the next commits are owner-only until it slides; no commit was created by this task.</verification>
     </entry>
 
-<entry timestamp="2026-12-27T19:45:00+07:00" author="owner" task="add local owner instruction backlog docs/tasks.xml">
+    <entry timestamp="2026-12-27T19:45:00+07:00" author="owner" task="add local owner instruction backlog docs/tasks.xml">
         <summary>
             New private file where the owner writes long-form, detailed work instructions so the
             assistant reads them from disk instead of receiving them in chat. Format: a root
@@ -660,7 +660,7 @@
         <verification>xmllint --noout passes on docs/tasks.xml, docs/architecture.xml and docs/log.xml; git check-ignore -v reports the .gitignore rule matching docs/tasks.xml, and git status shows the file absent from the working-tree listing.</verification>
     </entry>
 
-<entry timestamp="2026-12-27T20:30:00+07:00" author="owner" task="generate the API contract with Scramble and retire docs/api.xml">
+    <entry timestamp="2026-12-27T20:30:00+07:00" author="owner" task="generate the API contract with Scramble and retire docs/api.xml">
         <summary>
             The hand-maintained contract is replaced by a code-generated OpenAPI 3.1 document.
             dedoc/scramble was added as a dev dependency (v0.13.55, illuminate/contracts allows ^13.0);
@@ -693,6 +693,38 @@
             <change action="edit" path="docs/memory.xml" reason="Decision recorded (generated contract, scalar/laravel rejected, MCP bridge choice) plus current-state and pending follow-ups."/>
         </changes>
         <verification>php artisan scramble:export succeeds with 5 warnings, all caused by the absent database (model columns unreadable) and two resource-model hints, none affecting field names; a status-by-status diff of docs/openapi.json against all 20 endpoints in docs/api.xml reports no gap; php artisan test passes 35 tests / 305 assertions (the 31 prior tests unchanged); serving on a spare port returned HTTP 200 for /docs/api with the @scalar/api-reference bundle and HTTP 200 for /docs/api.json (title Service Ride API, 21 paths), with the routes still gated to the local environment by RestrictedDocsAccess; the freshness guard was proven by editing one response description without re-exporting (test failed with the expected diff) and reverting it (test passed again); php -l clean on the seven changed PHP files; Pint was not run because the repository was already not Pint-clean on untouched files and reformatting would have widened the diff; xmllint --noout passes on all docs XML. NOT verified: the frontend-side MCP connection, which can only be checked inside the frontend agent's own session.</verification>
+    </entry>
+
+    <entry timestamp="2026-12-27T21:10:00+07:00" author="owner" task="fix contract types without a database, delete docs/api.xml, defer MCP">
+        <summary>
+            Follow-up on the generated contract. Schema types no longer depend on a reachable database:
+            the four models that appear in responses now declare their columns as property-read docblocks,
+            which Scramble reads before falling back to database introspection, so ids are integer, channel
+            capability flags are boolean and nullable columns are nullable again. The two fields whose truth
+            lives outside any model (the token lifetime and the unverified flag on login) are pinned with
+            explicit int and bool casts in the resource, which also locks the wire type instead of leaving it
+            to whatever Passport happens to return. Decimal money fields stay string on purpose: that cast
+            returns fixed-point text, so the document now matches what the API really sends.
+            The owner then lifted the never-delete rule for the hand-written contract, so docs/api.xml is gone
+            with its wording already carried into the controller annotations, and the MCP bridge is deferred —
+            the contract reaches the frontend as a copied file for now. The leftover GET /api/user route was
+            NOT removed: it is referenced by the logout-revocation test, so it is load-bearing rather than scaffold residue.
+        </summary>
+        <changes>
+            <change action="edit" path="app/Models/Wallet.php" reason="Property-read docblock: integer ids, decimal-cast balance as string, timestamps."/>
+            <change action="edit" path="app/Models/WalletTransaction.php" reason="Property-read docblock including the enum-cast type and status columns and the nullable jsonb meta."/>
+            <change action="edit" path="app/Models/PaymentMethod.php" reason="Property-read docblock: boolean capability flags, fee enums, nullable decimal limits."/>
+            <change action="edit" path="app/Models/Businesses.php" reason="First docblock for this model: full column list with permit enums, json payloads and soft-delete timestamp."/>
+            <change action="edit" path="app/Http/Resources/LoginResource.php" reason="expires_in cast to int and not_verified_email to bool so the documented types match the emitted JSON."/>
+            <change action="edit" path="app/Http/Resources/BusinessSummaryResource.php" reason="business_id cast to int for the same reason."/>
+            <change action="edit" path="docs/openapi.json" reason="Regenerated: integer ids everywhere, boolean payment flags, nullable logo/limits/meta."/>
+            <change action="delete" path="docs/api.xml" reason="Owner instruction to remove the superseded hand-curated contract; its endpoint wording already lives in the response annotations."/>
+            <change action="edit" path="AGENTS.md" reason="api.xml table row and the legacy entry-format section deleted (its consumer-facing-wording ban folded into the generation rules), the generated-document row records the deletion and the deferred MCP handoff, and the status-enum pointer now names docs/openapi.json."/>
+            <change action="edit" path="docs/architecture.xml" reason="api.xml moved from the docs inventory to the out-of-tree list with its deletion date and reason; the generated-document summary reflects the copy-based handoff."/>
+            <change action="edit" path="docs/memory.xml" reason="Contract decision amended for the deletion and the MCP deferral, apidocs note now describes the model-docblock type source, frontend MCP note marked deferred, and three resolved items dropped from pending."/>
+            <change action="edit" path="docs/log.xml" reason="This entry."/>
+        </changes>
+        <verification>php artisan test: 35 passed / 305 assertions / 0 failed (the login and wallet tests assert the unchanged JSON, proving the new casts did not move the wire format); php artisan scramble:export still reports only the 5 expected warnings, all about the unreadable database schema and the two array-wrapping resources; spot-check of the regenerated document shows wallet_id, transaction id, payment-method id and business_id as integer, supports_topup and supports_withdrawal as boolean, not_verified_email as boolean, expires_in as integer, and logo/limits/meta as nullable; xmllint --noout passes on the remaining docs XML; docs/api.xml confirmed absent from docs/. NOT verified: nothing new — the MCP handoff was deliberately not configured this round.</verification>
     </entry>
 
 </log>

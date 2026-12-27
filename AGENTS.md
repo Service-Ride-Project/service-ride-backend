@@ -38,48 +38,28 @@
 
 - Columns holding a fixed set of values (statuses, types, kinds) must NOT be free strings in the database. The same applies to fixed result codes a service returns between layers: pass enums, not magic strings.
 - Define an int-backed PHP enum in `app/Enums/` (values starting at 1, ordered like the lifecycle) and cast it in the model; the migration stores `unsignedTinyInteger` with the mapping noted in a comment.
-- The enum carries a `wire(): string` helper returning the stable snake-case API token (e.g. `PendingPayment` → `"pending_payment"`); resources always serialize enums through `wire()` so the consumer contract in `docs/api.xml` stays string-based while the DB stores ints.
+- The enum carries a `wire(): string` helper returning the stable snake-case API token (e.g. `PendingPayment` → `"pending_payment"`); resources always serialize enums through `wire()` so the consumer contract in `docs/openapi.json` stays string-based while the DB stores ints.
 - Follow the existing `UserStatusEnum` pattern; add `label()` (via `lang/`) only when the value is shown to end users.
 
 ## Documentation System
 
-Four XML files in `docs/` are maintained by the AI assistant as living project memory. A fifth, `docs/tasks.xml`, is owned by the human and kept out of the repository:
+The `docs/` files are living project memory. Three XML journals are written by the AI assistant; `docs/openapi.json` is generated from code and never hand-edited; `docs/tasks.xml` is owned by the human and kept out of the repository:
 
 | File | Purpose | Update trigger |
 |---|---|---|
 | `docs/log.xml` | Append-only change journal: what changed, when, why, verification result. | **Mandatory**: after ANY task requested by the user that modifies code or repository files, append one entry (timestamp, task, summary, per-file changes). Never rewrite or delete past entries. |
 | `docs/memory.xml` | Durable decisions, the user's standing rules, glossary, environment facts, current state. | Whenever the user states a rule, preference, or decision that should survive the session, record it immediately so they never repeat it. Mark superseded entries instead of deleting. |
 | `docs/architecture.xml` | Folder/file inventory with one-line purposes and stack summary. | **Mandatory**: whenever a file or folder is added, removed, renamed, or changes role. |
-| `docs/api.xml` | Frontend-facing API contract: one `<endpoint>` per route with method, path, auth, request fields + rules, and every response status with its meaning — strictly what an API consumer can observe; no backend internals. | **Mandatory**: whenever an API route is added, changed, or removed. Created 2026-12-26 together with the first endpoint (`business-register`); update in place on later changes. |
+| `docs/openapi.json` | The API contract consumers actually read: OpenAPI 3.1 exported by Scramble from routes, FormRequest rules, resources and `#[OpenApiResponse]` annotations. Committed so offline tooling — including a copy handed to the frontend, or an MCP bridge added later — can read it without a running backend. | **Mandatory**: whenever an API route, request rule, resource shape or response annotation changes, run `php artisan scramble:export` and commit the file. Never edit it by hand — fix the code/annotation and regenerate. `tests/Feature/OpenApiContractTest.php` fails on drift. The hand-curated `docs/api.xml` that preceded it was deleted on 2026-12-27; do not recreate it. |
 | `docs/tasks.xml` | Owner's instruction backlog: long-form, versioned work items (`<item>` with `version`, `done="true"/"false"`, `doneDate`, and a `<revision>` history per item) — the place the human writes detailed instructions so they never have to repeat them in chat. | **Mandatory read**: before starting work, read the file and act on every `done="false"` item in document order. On delivery flip `done` to `"true"`, set `doneDate`, bump `version`, and append a `<revision>`; never delete or rewrite an item. Gitignored (local only): never commit it, and its content is not a repo deliverable. |
 
-### docs/api.xml entry format
+### Generating the API contract
 
-Swagger/OpenAPI in spirit, XML in syntax. Illustrative example only — the endpoint shown is not implemented yet:
+`dedoc/scramble` (dev dependency) derives `docs/openapi.json` from the code; `config/scramble.php` holds the settings (renderer `scalar`, `export_path` `docs/openapi.json`, `security_strategy` bearer). View it at `/docs/api` while serving locally — the docs routes are gated to the `local` environment (or the `viewApiDocs` gate) and must stay that way.
 
-```xml
-<?xml version="1.0" encoding="UTF-8"?>
-<api project="ServiceRideBackend" updated="YYYY-MM-DD" spec="1">
-    <endpoint id="auth-register" method="POST" path="/api/register"
-              auth="public" status="planned">
-        <summary>what the endpoint does from the caller's point of view</summary>
-        <request content-type="application/json">
-            <field name="name"  type="string" required="true" constraints="max 255" example="Rovino"/>
-            <field name="email" type="string" required="true" format="email" constraints="max 255; must not be registered yet" example="rovino@example.test"/>
-        </request>
-        <response status="201" summary="account created; verification email queued">
-            {"message": "ok", "data": {"user_id": 1}}
-        </response>
-        <response status="422" summary="validation failed; errors object keyed by field">
-            {"message": "The given data was invalid.", "errors": {"email": ["The email has already been taken."]}}
-        </response>
-    </endpoint>
-</api>
-```
-
-Every endpoint entry must carry: `id`, `method`, `path`, `auth` ("public" or the credential the client must send), `status` (planned|implemented|removed — never delete entries, flip status), a `<summary>`, a `<request>` with typed `<field>`s (`required`, human-readable `constraints`, `example`) when input exists, and one `<response>` per status the client can receive — each with a meaningful `summary` AND a real example body. Escape `&` inside JSON bodies as `&amp;`.
-
-**Consumer-facing only.** `docs/api.xml` is written to be handed to the frontend team when the API is finished (it will be moved to their repository), so it must contain nothing about server internals: no controller/handler names, no FormRequest or model classes, no jobs, services, enums, lang keys, table or column names, or Laravel rule syntax. Describe observable behavior and client-friendly constraints instead ("must not be registered yet", not `unique:users`), and let the endpoint-to-code mapping live in the routes files and `docs/architecture.xml`.
+- Document every response a consumer can see: `#[OpenApiResponse(status, 'when it happens', type: 'array{...}')]` on the controller method, aliased because `Illuminate\Http\Response` already owns the `Response` name for the status constants. Scramble infers request bodies from FormRequest rules and validation/authentication failures on its own — do not re-annotate a status that already serializes as a `$ref` to a shared component.
+- **Consumer-facing wording only.** Response descriptions state what the client observes: never controller/handler names, FormRequest or model classes, jobs, services, enum names, lang keys, table or column names, or Laravel rule syntax. Describe constraints in human terms ("must not be registered yet", not `unique:users`), and let the endpoint-to-code mapping live in the routes files and `docs/architecture.xml`.
+- A new or changed endpoint is not done until `php artisan scramble:export` has been run and the regenerated `docs/openapi.json` staged with it.
 
 Rules:
 
