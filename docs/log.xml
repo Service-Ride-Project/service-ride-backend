@@ -1105,5 +1105,50 @@
         </verification>
     </entry>
 
+    <entry timestamp="2026-12-28T03:30:00+07:00" author="assistant" task="add factories and a demo seeder covering every account and order state">
+        <summary>
+            Factories now build accounts in each lifecycle state (unverified, blocked, business, super admin) and the
+            marketplace records (businesses, categories, products with draft, archived, out-of-stock, used and variant
+            states, variants, addresses, couriers, discounts). DemoMarketplaceSeeder fills them with a scenario set and
+            creates orders through the real services, so every order state (Paid, Processing, Delivered, Completed,
+            Refunded) exists with its invoice filed. The seeder runs only in the local and testing environments. A
+            scenario test checks the seeded logins, the unverified gate, order states, invoices and checkout refusals.
+            The seeded cancellation produces Refunded: the Cancelled status value is never written, which was noted
+            for review.
+        </summary>
+        <files>
+            <file path="database/factories/UserFactory.php" change="modified">Default verified status; states unverified, blocked, business, superAdmin.</file>
+            <file path="database/factories/BusinessesFactory.php" change="added">Business factory.</file>
+            <file path="database/factories/CategoryFactory.php" change="added">Category factory.</file>
+            <file path="database/factories/ProductFactory.php" change="added">Product factory with status, stock, used and variant states.</file>
+            <file path="database/factories/ProductVariantFactory.php" change="added">Variant factory with inactive state.</file>
+            <file path="database/factories/UserAddressFactory.php" change="added">Address factory.</file>
+            <file path="database/factories/CourierFactory.php" change="added">Courier factory with inactive state.</file>
+            <file path="database/factories/DiscountFactory.php" change="added">Discount factory with fixed, exhausted and expired states.</file>
+            <file path="database/factories/EmployeeBusinessFactory.php" change="added">Membership factory with role state.</file>
+            <file path="database/seeders/DemoMarketplaceSeeder.php" change="added">Scenario seeder for local and testing.</file>
+            <file path="database/seeders/DatabaseSeeder.php" change="modified">Calls the demo seeder.</file>
+            <file path="app/Models/Businesses.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Category.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Product.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/ProductVariant.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/UserAddress.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Courier.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/Discount.php" change="modified">HasFactory trait.</file>
+            <file path="app/Models/EmployeeBusiness.php" change="modified">HasFactory trait.</file>
+            <file path="tests/Feature/SeededScenariosTest.php" change="added">Checks the demo seed scenarios.</file>
+            <file path="docs/architecture.xml" change="modified">Inventory for the factories, the seeder, the test and the trait.</file>
+            <file path="docs/memory.xml" change="modified">Decision: demo data comes from the seeder and runs locally only.</file>
+            <file path="docs/log.xml" change="modified">This entry.</file>
+        </files>
+        <verification>
+            php -l on each changed file; php artisan test: 165 passed, 1372 assertions (sqlite in memory). The seeder was
+            run on a throwaway sqlite database with migrate:fresh --seed: 13 accounts, 7 orders in the states Paid,
+            Processing, Delivered, Completed and Refunded, 7 invoices, 10 products, 4 businesses, 5 discount codes. The
+            OpenAPI contract is unchanged, so no regeneration was needed. xmllint --noout docs/*.xml passed. Not verified:
+            invoice PDFs opened by hand from the demo run.
+        </verification>
+    </entry>
+
 </log>
 
