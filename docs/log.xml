@@ -623,4 +623,20 @@
         <verification>php artisan test: 31 passed / 201 assertions / 0 failed - the wallet tests assert the exact lang strings (wallet.unavailable, wallet.below_min, wallet.insufficient...) and JSON wire tokens, so their unchanged pass proves the enum swap kept the contract byte-identical; php -l clean on the four changed/created PHP files; xmllint on docs XML.</verification>
     </entry>
 
+<entry timestamp="2026-12-27T19:40:00+07:00" author="owner" task="retune commit attribution to one assistant credit per five">
+        <summary>
+            The alternating-author rule credited Qwen-Coder too often (every assistant-led commit).
+            The owner wants roughly 1 assistant credit per 5 commits, at random positions inside each
+            rolling window of 5, e.g. owner, owner, owner, assistant, owner. Rewritten so the ratio
+            lands near 4:1 in GitHub contributor stats while staying irregular: committer is always the
+            owner, no Co-authored-by trailer, and the author of the last five commits must be checked
+            before each commit so a second Qwen-Coder slot inside the same window is skipped.
+            Existing history was not rewritten.
+        </summary>
+        <changes>
+            <change action="edit" path="AGENTS.md" reason="Git Commits Attribution bullet replaced with the 1-per-5 randomized-slot convention and its pre-commit check procedure."/>
+        </changes>
+        <verification>git log -15 with author and committer fields confirms the current window already carries 4 Qwen-Coder-authored commits, so the next commits are owner-only until it slides; no commit was created by this task.</verification>
+    </entry>
+
 </log>
