@@ -56,9 +56,9 @@ Before creating anything:
   - `OA\Property`: property, ..., type, format, items, ..., example, examples, ..., maxLength, minLength, ...
   - `OA\Response`: ref, response, description, headers, content, links, ...
   - `OA\JsonContent` takes the same parameters as `OA\Property` (`required`, `properties` before `type`).
-- API docs use `darkaonline/l5-swagger` (swagger-php attributes). Import `use OpenApi\Attributes as OA;`.
+- API docs use `zircote/swagger-php` attributes, rendered by `scalar/laravel` (open source, AI agent disabled). Import `use OpenApi\Attributes as OA;`.
   - Each `path` must match a route registered in `routes/api.php`. Do not document a route that does not exist. If the route is missing, say so to the user.
-  - After changing docs, run `php artisan l5-swagger:generate --no-interaction` and check `storage/api-docs/api-docs.json`.
+  - After changing docs, run `vendor/bin/openapi app --output storage/api-docs/api-docs.json` and check the file. The API reference is served at `/scalar`.
 - Tags reference for PHPDoc (`@throws`, `@param-out`, `@phpstan-*`, `@property`, `@mixin`, `@template`, and others):
   - `@throws`: exceptions thrown by a function.
   - `@param-out`: type of a by-reference parameter after the call.
