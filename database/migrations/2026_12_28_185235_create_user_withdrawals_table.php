@@ -9,6 +9,7 @@ return new class extends Migration {
     {
         Schema::create('user_withdrawals', function (Blueprint $table) {
             $table->id();
+            $table->foreignIdFor(\App\Models\User::class)->constrained()->cascadeOnDelete();
             $table->foreignId('withdrawal_banks_id')->constrained('wallet');
             $table->string('name');
             $table->string('account_number');
