@@ -15,7 +15,9 @@ return new class extends Migration
             $table->id();
             $table->foreignId('order_business_id')->constrained('order_businesses')->cascadeOnDelete();
             $table->foreignId('product_id')->nullable()->constrained('product')->nullOnDelete();
+            $table->jsonb('snapshot_product');
             $table->foreignId('product_variant_id')->nullable()->constrained('product_variant')->nullOnDelete();
+            $table->jsonb('snapshot_product_variant')->nullable();
             $table->string('product_name');
             $table->string('variant_name')->nullable();
             $table->unsignedInteger('unit_price');
