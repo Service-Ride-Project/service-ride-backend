@@ -2,46 +2,42 @@
 
 namespace App\Models;
 
-use App\Enums\GenderEnum;
-use App\Enums\UserRoleEnum;
+// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\Gender;
+use App\Enums\Role;
+use Database\Factories\UserFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Laravel\Passport\Contracts\OAuthenticatable;
-use Laravel\Passport\HasApiTokens;
 
 /**
- * Platform account: regular user, business member or Service Ride staff.
- *
- * @property-read \App\Enums\UserRoleEnum $role
- * @property-read int|null $business_id
+ * Application user who can log in and is assigned a gender and a role.
  */
-class User extends Authenticatable implements OAuthenticatable
+class User extends Authenticatable
 {
-    use HasApiTokens, HasFactory, Notifiable;
+    /** @use HasFactory<UserFactory> */
+    use HasFactory, Notifiable;
 
-    protected $guarded = ['id'];
+
+    protected $guarded = ['id', 'created_at', 'updated_at'];
     protected $hidden = ['password', 'remember_token'];
 
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string> Attribute names mapped to their cast types
+     */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
-            'birthday' => 'date',
-            'gender' => GenderEnum::class,
+            'date_of_birth' => 'date',
+            'gender' => Gender::class,
+            'role' => Role::class,
             'password' => 'hashed',
-            'role' => UserRoleEnum::class,
         ];
-    }
-
-    /**
-     * The business this account is a member of, or null for user and super admin accounts.
-     *
-     * @return BelongsTo<Businesses, $this>
-     */
-    public function business(): BelongsTo
-    {
-        return $this->belongsTo(Businesses::class);
     }
 }

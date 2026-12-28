@@ -1,12 +1,11 @@
 <?php
 
-use App\Enums\UserRoleEnum;
-use App\Enums\UserStatusEnum;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 
-return new class extends Migration {
+return new class extends Migration
+{
     /**
      * Run the migrations.
      */
@@ -16,13 +15,18 @@ return new class extends Migration {
             $table->id();
             $table->string('name');
             $table->string('email')->unique();
-            $table->string('profile')->nullable();
-            $table->date('birthday')->nullable();
-            // App\Enums\GenderEnum (int-backed): 1 male | 2 female.
-            $table->unsignedTinyInteger('gender')->nullable();
-            $table->unsignedTinyInteger('status')->default(UserStatusEnum::Pending->value);
-            // App\Enums\UserRoleEnum (int-backed): 1 user | 2 super_admin | 3-7 business.owner, business.operations, business.mechanic, business.driver, business.warehouse.
-            $table->unsignedTinyInteger('role')->default(UserRoleEnum::User->value);
+            $table->date('date_of_birth')->nullable();
+            $table->enum('gender', ['male', 'female'])->nullable();
+            $table->enum('role', [
+                'admin',
+                'user',
+                'business.owner',
+                'business.mechanic',
+                'business.operations',
+                'business.cashier',
+                'business.warehouse',
+                'business.driver',
+            ])->default('user');
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
             $table->rememberToken();

@@ -10,11 +10,9 @@
 /.idea
 /.nova
 /.phpunit.cache
-/.qwen/
 /.vscode
 /.zed
 /auth.json
-/docs/tasks.xml
 /node_modules
 /public/build
 /public/fonts-manifest.dev.json

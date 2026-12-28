@@ -38,15 +38,6 @@ return [
             'report' => false,
         ],
 
-        // Private invoice archive, outside the web root: storage/app/invoices.
-        'invoices' => [
-            'driver' => 'local',
-            'root' => storage_path('app/invoices'),
-            'visibility' => 'private',
-            'throw' => false,
-            'report' => false,
-        ],
-
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
