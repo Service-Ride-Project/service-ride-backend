@@ -17,7 +17,7 @@ return new class extends Migration
             $table->foreignId('business_id')->nullable()->constrained('businesses')->nullOnDelete();
             $table->jsonb('snapshot_business');
             $table->unsignedInteger('subtotal')->default(0);
-            $table->string('status')->default('pending');
+            $table->unsignedTinyInteger('status')->default(1);
             $table->timestamps();
 
             $table->unique(['order_id', 'business_id']);
