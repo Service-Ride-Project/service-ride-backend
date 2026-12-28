@@ -15,6 +15,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('wallet_id')->constrained('wallet')->cascadeOnDelete();
             $table->string('type');
+            $table->string('status')->default('pending');
             $table->unsignedInteger('amount');
             $table->string('description')->nullable();
             $table->timestamps();

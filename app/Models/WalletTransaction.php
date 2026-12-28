@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,6 +33,7 @@ class WalletTransaction extends Model
     {
         return [
             'type' => WalletTransactionType::class,
+            'status' => WalletTransactionStatus::class,
             'amount' => 'integer',
         ];
     }
