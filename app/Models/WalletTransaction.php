@@ -2,20 +2,49 @@
 
 namespace App\Models;
 
+use App\Enums\PaymentProofStatus;
 use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 /**
  * A single entry in a wallet's history: a top up, a withdrawal or an expense.
  *
+ * A top up requires a payment method and its snapshot. A proof of payment is optional and, once uploaded, needs a review status.
+ *
  * @property-read Wallet|null $wallet
+ * @property-read PaymentMethod|null $paymentMethod
  * @property-read WalletTransactionSnapshot[] $snapshots
  */
 class WalletTransaction extends Model
 {
+    /**
+     * Register the model's event hooks.
+     *
+     * @throws InvalidArgumentException When the fields required by the transaction type or proof are missing
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (WalletTransaction $transaction): void {
+            if ($transaction->type === WalletTransactionType::Topup && $transaction->payment_method_id === null) {
+                throw new InvalidArgumentException('A top up requires a payment method.');
+            }
+        });
+
+        static::saving(function (WalletTransaction $transaction): void {
+            if ($transaction->type === WalletTransactionType::Topup && $transaction->snapshot_payment_method === null) {
+                throw new InvalidArgumentException('A top up requires a payment method snapshot.');
+            }
+
+            if ($transaction->proof_file !== null && $transaction->proof_status === null) {
+                throw new InvalidArgumentException('An uploaded proof of payment requires a review status.');
+            }
+        });
+    }
+
     /**
      * Get the wallet this transaction belongs to.
      *
@@ -24,6 +53,16 @@ class WalletTransaction extends Model
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
+    }
+
+    /**
+     * Get the payment method used for a top up, when it still exists.
+     *
+     * @return BelongsTo<PaymentMethod, $this>
+     */
+    public function paymentMethod(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethod::class);
     }
 
     /**
@@ -46,6 +85,8 @@ class WalletTransaction extends Model
         return [
             'type' => WalletTransactionType::class,
             'status' => WalletTransactionStatus::class,
+            'snapshot_payment_method' => 'array',
+            'proof_status' => PaymentProofStatus::class,
             'amount' => 'integer',
         ];
     }
