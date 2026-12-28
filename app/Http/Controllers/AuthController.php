@@ -48,7 +48,7 @@ class AuthController extends Controller
             new OA\Response(response: 422, description: 'Validation error'),
         ],
     )]
-    public function login(LoginRequest $request)
+    public function login(LoginRequest $request): JsonResponse
     {
         $credentials = $request->validated();
 
@@ -72,10 +72,12 @@ class AuthController extends Controller
         ], Response::HTTP_OK);
     }
 
-    public function register(RegisterRequest $request)
-    {
-        // validasi $request
-        // make uuid
 
+    // tambahkan dokumentasi php
+    // tambahkan dokumentasi api
+    public function getUser(): JsonResponse
+    {
+        // get user
     }
+
 }
