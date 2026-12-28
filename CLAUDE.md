@@ -20,7 +20,8 @@ Before creating anything:
 
 - `make:*` (with `--help` for each): `make:model`, `make:enum`, `make:migration`, `make:controller`, `make:request`, `make:job`, `make:command`, `make:test`, `make:factory`, `make:seeder`, `make:policy`, `make:resource`, `make:rule`, `make:middleware`, `make:provider`, `make:config`, `make:view`, `make:class`, `make:interface`, `make:trait`, `make:cast`, `make:scope`, `make:observer`, `make:listener`, `make:event`, `make:mail`, `make:notification`, `make:exception`, `make:channel`, `make:component`, and others.
 - `make:model` flags: `-m` migration, `-f` factory, `-s` seeder, `-c` controller, `-r` resource controller, `--api`, `-R` form requests, `-a` all of the above, `--policy`, `--test`/`--pest`/`--phpunit`. Example: `php artisan make:model Order -mfs --no-interaction`.
-- `make:enum` flags: `-s` string-backed, `-i` int-backed, `-f` force. The existing enums in `app/Enums/` (`Gender`, `Role`) are string-backed.
+- `make:enum` flags: `-s` string-backed, `-i` int-backed, `-f` force.
+- Enums whose values are stored in the database must be int-backed (`make:enum -i`), with `unsignedTinyInteger` columns. Do not store enum values as strings. This keeps the data compact and makes analysis easier. The only exception is the user `Role` enum, which stays string-backed.
 - `lang:publish`: publishes the framework's language files. It creates only `lang/en/` (auth, pagination, passwords, validation). It does not create other locales.
 - `config:publish`, `vendor:publish`, `stub:publish`: publish config, vendor assets, and stubs.
 - `migrate`, `test`, `tinker`, `route:list`, `model:show`, `schedule:list`, `event:list`, `config:show`, `env`, `about`: use these to inspect and verify the app.
