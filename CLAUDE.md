@@ -101,7 +101,12 @@ Use the format below, matching the existing history in this repo:
 - Keep the subject under about 72 characters. Name the area when it helps, for example `[feat] add warehouse rating page`.
 - One logical change per commit. Do not mix a feature and an unrelated fix.
 - Add a body only when the reason is not obvious from the subject. Wrap it at about 72 characters, and explain why, not what.
-- For commits made by Claude, end the message with this trailer:
+- Commit per topic, one feature, model or migration group per commit. Do not put unrelated work into one commit.
+- Add the Co-Authored-By trailer only to commits whose work Claude did itself in this session. Do not add it to the user's own work, even when it is in the same working tree or was committed in the same session.
+- Never credit Claude in a commit message or trailer for work Claude did not do.
+- Before committing, check `git status` and `git diff --cached`. Stage explicit paths only, never `git add -A`, and unstage anything left staged from earlier work that is not part of the current topic.
+- Do not push, and do not force push, without the user's explicit approval for that push. Approval for one push does not carry over to the next.
+- Commit messages for Claude's commits end with this trailer:
 
 ```
 Co-Authored-By: Claude Haiku 5.5 <noreply@anthropic.com>
