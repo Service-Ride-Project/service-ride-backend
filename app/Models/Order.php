@@ -12,7 +12,8 @@ use InvalidArgumentException;
 /**
  * An order placed online through the marketplace or offline at a business counter.
  *
- * Online orders require a user and an address. Offline orders require a customer name and phone number.
+ * Online orders require a user and an address, and their snapshots. Offline orders require a customer name and phone number.
+ * The snapshots keep the order readable after the user or address is deleted.
  *
  * @property-read User|null $user
  * @property-read Address|null $address
@@ -27,7 +28,7 @@ class Order extends Model
      */
     protected static function booted(): void
     {
-        static::saving(function (Order $order): void {
+        static::creating(function (Order $order): void {
             if ($order->type === OrderType::Online) {
                 if ($order->user_id === null) {
                     throw new InvalidArgumentException('An online order requires a user.');
@@ -35,6 +36,18 @@ class Order extends Model
 
                 if ($order->address_id === null) {
                     throw new InvalidArgumentException('An online order requires an address.');
+                }
+            }
+        });
+
+        static::saving(function (Order $order): void {
+            if ($order->type === OrderType::Online) {
+                if ($order->snapshot_user === null) {
+                    throw new InvalidArgumentException('An online order requires a user snapshot.');
+                }
+
+                if ($order->snapshot_address === null) {
+                    throw new InvalidArgumentException('An online order requires an address snapshot.');
                 }
             }
 
@@ -45,7 +58,7 @@ class Order extends Model
     }
 
     /**
-     * Get the user who placed the order, when there is one.
+     * Get the user who placed the order, when that user still exists.
      *
      * @return BelongsTo<User, $this>
      */
@@ -55,7 +68,7 @@ class Order extends Model
     }
 
     /**
-     * Get the delivery address recorded for an online order.
+     * Get the delivery address, when it still exists.
      *
      * @return BelongsTo<Address, $this>
      */
@@ -84,6 +97,8 @@ class Order extends Model
         return [
             'type' => OrderType::class,
             'status' => OrderStatus::class,
+            'snapshot_user' => 'array',
+            'snapshot_address' => 'array',
             'total_amount' => 'integer',
         ];
     }

@@ -15,7 +15,9 @@ return new class extends Migration
             $table->id();
             $table->string('type');
             $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->jsonb('snapshot_user')->nullable();
             $table->foreignId('address_id')->nullable()->constrained('address')->nullOnDelete();
+            $table->jsonb('snapshot_address')->nullable();
             $table->string('customer_name')->nullable();
             $table->string('customer_phone', 15)->nullable();
             $table->string('status')->default('pending');
