@@ -17,7 +17,7 @@ return new class extends Migration
             $table->string('account_name');
             $table->string('account_number', 50);
             $table->unsignedTinyInteger('admin_fee_type')->default(1);
-            $table->decimal('admin_fee', 12, 2)->default(0);
+            $table->unsignedInteger('admin_fee')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });
