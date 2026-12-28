@@ -14,6 +14,10 @@ return new class extends Migration {
             $table->unsignedTinyInteger('province_id');
             $table->unsignedTinyInteger('city_id');
             $table->longText('address');
+            $table->float('longitude');
+            $table->float('latitude');
+            $table->string('phone',15);
+            $table->string('postal_code',10);
             $table->foreignIdFor(User::class)->constrained()->cascadeOnDelete();
             $table->timestamps();
         });
