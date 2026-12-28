@@ -134,9 +134,6 @@ return [
         // The layout to use for the references
         'layout' => 'modern',
 
-        // URL to a request proxy for the API client
-        'proxyUrl' => 'https://proxy.scalar.com',
-
         // Disable the built-in AI agent
         'agent' => [
             'disabled' => true,
@@ -163,10 +160,10 @@ return [
         'darkMode' => false,
 
         // forceDarkModeState makes it always this state no matter what
-        'forceDarkModeState' => 'dark',
+        'forceDarkModeState' => 'light',
 
         // Whether to show the dark mode toggle
-        'hideDarkModeToggle' => false,
+        'hideDarkModeToggle' => true,
 
         // Key used with CTRL/CMD to open the search modal (defaults to 'k' e.g. CMD+k)
         'searchHotKey' => 'k',
@@ -242,10 +239,10 @@ return [
         'persistAuth' => false,
 
         // Enables / disables telemetry
-        'telemetry' => true,
+        'telemetry' => false,
 
         // Whether and when to show the developer tools.
-        'showDeveloperTools' => 'localhost',
+        'showDeveloperTools' => 'never',
 
         // Agent Scalar configuration
         // 'agent' => [
