@@ -41,6 +41,7 @@ Before creating anything:
 - Follow the existing code conventions. Look at similar files before creating or changing one.
 - Run `vendor/bin/pint --format agent <paths>` after changing PHP files.
 - Run the most relevant tests with `php artisan test --compact <path>`.
+- Money (price, balance, fee, amount, total, subtotal) is stored as an integer in rupiah. Percentages are whole integers from 0 to 100. Do not use `decimal`, `float` or `double` for money or percentages.
 - Do not create documentation files unless explicitly asked.
 - Do not change application dependencies without approval.
 
