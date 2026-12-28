@@ -14,7 +14,7 @@ return new class extends Migration
         Schema::create('wallet_transaction_snapshots', function (Blueprint $table) {
             $table->id();
             $table->foreignId('wallet_transaction_id')->constrained('wallet_transactions')->cascadeOnDelete();
-            $table->string('status');
+            $table->unsignedTinyInteger('status');
             $table->string('note')->nullable();
             $table->timestamps();
         });

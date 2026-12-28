@@ -3,22 +3,22 @@
 namespace App\Enums;
 
 /**
- * Kinds of wallet transactions shown in the wallet history.
+ * Kinds of wallet transactions shown in the wallet history. Stored as an integer in the database.
  */
-enum WalletTransactionType: string
+enum WalletTransactionType: int
 {
     /**
      * Balance added to the wallet.
      */
-    case Topup = 'topup';
+    case Topup = 1;
 
     /**
      * Balance moved out of the wallet to a bank account.
      */
-    case Withdrawal = 'withdrawal';
+    case Withdrawal = 2;
 
     /**
      * Balance spent on a transaction inside the application.
      */
-    case Expense = 'expense';
+    case Expense = 3;
 }
