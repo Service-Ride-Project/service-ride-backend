@@ -6,9 +6,12 @@ use App\Enums\OrderStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 /**
  * The part of an order handled by one business. An online order can have several, an offline order has one.
+ *
+ * The business snapshot is required so the order still shows which business handled it after the business is deleted.
  *
  * @property-read Order|null $order
  * @property-read Business|null $business
@@ -16,6 +19,20 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  */
 class OrderBusiness extends Model
 {
+    /**
+     * Register the model's event hooks.
+     *
+     * @throws InvalidArgumentException When the business snapshot is missing
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (OrderBusiness $orderBusiness): void {
+            if ($orderBusiness->snapshot_business === null) {
+                throw new InvalidArgumentException('An order business requires a business snapshot.');
+            }
+        });
+    }
+
     /**
      * Get the order this business part belongs to.
      *
@@ -27,7 +44,7 @@ class OrderBusiness extends Model
     }
 
     /**
-     * Get the business that handles this part of the order.
+     * Get the business that handled this part of the order, when it still exists.
      *
      * @return BelongsTo<Business, $this>
      */
@@ -55,6 +72,7 @@ class OrderBusiness extends Model
     {
         return [
             'status' => OrderStatus::class,
+            'snapshot_business' => 'array',
             'subtotal' => 'integer',
         ];
     }

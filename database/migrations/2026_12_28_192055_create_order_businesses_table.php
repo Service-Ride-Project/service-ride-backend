@@ -14,7 +14,8 @@ return new class extends Migration
         Schema::create('order_businesses', function (Blueprint $table) {
             $table->id();
             $table->foreignId('order_id')->constrained('orders')->cascadeOnDelete();
-            $table->foreignId('business_id')->constrained('businesses')->cascadeOnDelete();
+            $table->foreignId('business_id')->nullable()->constrained('businesses')->nullOnDelete();
+            $table->jsonb('snapshot_business');
             $table->unsignedInteger('subtotal')->default(0);
             $table->string('status')->default('pending');
             $table->timestamps();
