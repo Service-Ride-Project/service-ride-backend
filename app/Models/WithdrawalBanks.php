@@ -8,6 +8,4 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class WithdrawalBanks extends Model
 {
     use SoftDeletes;
-
-    protected $guarded = ['id', 'created_at', 'updated_at'];
 }

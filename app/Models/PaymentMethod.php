@@ -16,8 +16,6 @@ use InvalidArgumentException;
  */
 class PaymentMethod extends Model
 {
-    protected $guarded = ['id', 'created_at', 'updated_at'];
-
     /**
      * Register the model's event hooks.
      *

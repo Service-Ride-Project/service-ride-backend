@@ -1,15 +1,7 @@
 <?php
 
-use App\Http\Controllers\Admin\PaymentMethodController as AdminPaymentMethodController;
-use App\Http\Controllers\Admin\WalletTransactionController as AdminWalletTransactionController;
-use App\Http\Controllers\Admin\WithdrawalBankController as AdminWithdrawalBankController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\RegionController;
-use App\Http\Controllers\WalletController;
-use App\Http\Controllers\WithdrawalAccountController;
-use App\Http\Controllers\WithdrawalBankController;
-use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -25,37 +17,3 @@ Route::prefix('regions')->group(function () {
 Route::get('/user', function (Request $request) {
     return $request->user();
 })->middleware('auth:sanctum');
-
-Route::middleware('auth:sanctum')->group(function () {
-    Route::get('/wallets', [WalletController::class, 'index']);
-    Route::get('/wallets/{wallet}', [WalletController::class, 'show']);
-    Route::get('/wallets/{wallet}/transactions', [WalletController::class, 'transactions']);
-    Route::get('/wallets/{wallet}/transactions/{transaction}', [WalletController::class, 'transaction']);
-    Route::post('/wallets/{wallet}/transactions/{transaction}/proof', [WalletController::class, 'proof']);
-    Route::post('/wallets/{wallet}/transactions/{transaction}/cancel', [WalletController::class, 'cancel']);
-    Route::post('/wallets/{wallet}/topups', [WalletController::class, 'topup']);
-    Route::post('/wallets/{wallet}/withdrawals', [WalletController::class, 'withdraw']);
-    Route::post('/wallets/{wallet}/expenses', [WalletController::class, 'expense']);
-
-    Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
-    Route::get('/withdrawal-banks', [WithdrawalBankController::class, 'index']);
-
-    Route::get('/withdrawal-accounts', [WithdrawalAccountController::class, 'index']);
-    Route::post('/withdrawal-accounts', [WithdrawalAccountController::class, 'store']);
-    Route::patch('/withdrawal-accounts/{account}', [WithdrawalAccountController::class, 'update']);
-    Route::delete('/withdrawal-accounts/{account}', [WithdrawalAccountController::class, 'destroy']);
-
-    Route::middleware(EnsureUserIsAdmin::class)->prefix('admin')->group(function () {
-        Route::get('/wallet-transactions', [AdminWalletTransactionController::class, 'index']);
-        Route::patch('/wallet-transactions/{transaction}', [AdminWalletTransactionController::class, 'review']);
-        Route::get('/wallet-transactions/{transaction}/proof', [AdminWalletTransactionController::class, 'proof']);
-
-        Route::get('/payment-methods', [AdminPaymentMethodController::class, 'index']);
-        Route::post('/payment-methods', [AdminPaymentMethodController::class, 'store']);
-        Route::patch('/payment-methods/{paymentMethod}', [AdminPaymentMethodController::class, 'update']);
-
-        Route::post('/withdrawal-banks', [AdminWithdrawalBankController::class, 'store']);
-        Route::post('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'update']);
-        Route::delete('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'destroy']);
-    });
-});
