@@ -2,41 +2,45 @@
 
 namespace App\Http\Resources;
 
+use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
-/**
- * One ledger row of wallet history.
- */
 class WalletTransactionResource extends JsonResource
 {
-    /**
-     * @param Request $request The incoming request.
-     * @return array<string, mixed> Ledger fields with enum columns rendered
-     *         as their wire tokens (e.g. "topup", "pending"); when the
-     *         payment method relation is loaded, its {id, name, logo}
-     *         summary; meta carries the frozen channel/destination snapshot.
-     */
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->resource->id,
-            'uuid' => $this->resource->uuid,
-            'type' => $this->resource->type->wire(),
-            'amount' => $this->resource->amount,
-            'fee' => $this->resource->fee,
-            'balance_after' => $this->resource->balance_after,
-            'status' => $this->resource->status->wire(),
-            'meta' => $this->resource->meta,
-            'payment_method' => $this->whenLoaded(
-                'paymentMethod',
-                fn (): array => [
-                    'id' => $this->resource->paymentMethod->id,
-                    'name' => $this->resource->paymentMethod->name,
-                    'logo' => $this->resource->paymentMethod->logo,
-                ],
-            ),
-            'created_at' => $this->resource->created_at?->toIso8601String(),
+            'id' => $this->id,
+            'wallet_id' => $this->wallet_id,
+            'type' => Str::snake($this->type->name),
+            'status' => Str::snake($this->status->name),
+            'amount' => $this->amount,
+            'fee' => $this->fee,
+            'total' => $this->amount + $this->fee,
+            'description' => $this->description,
+            'payment_method' => $this->snapshot_payment_method,
+            'payment_instructions' => $this->type === WalletTransactionType::Topup
+                && $this->status === WalletTransactionStatus::Pending
+                    ? ($this->snapshot_payment_method['instructions'] ?? null)
+                    : null,
+            'user_withdrawal_id' => $this->user_withdrawal_id,
+            'due_at' => $this->due_at,
+            'overdue' => $this->due_at !== null
+                && $this->status === WalletTransactionStatus::Pending
+                && $this->due_at->isPast(),
+            'has_proof' => $this->proof_file !== null,
+            'proof_status' => $this->proof_status ? Str::snake($this->proof_status->name) : null,
+            'proof_message' => $this->proof_message,
+            'wallet' => $this->whenLoaded('wallet', fn () => new WalletResource($this->wallet)),
+            'snapshots' => $this->whenLoaded('snapshots', fn () => $this->snapshots->map(fn ($snapshot) => [
+                'status' => Str::snake($snapshot->status->name),
+                'note' => $snapshot->note,
+                'created_at' => $snapshot->created_at,
+            ])),
+            'created_at' => $this->created_at,
         ];
     }
 }

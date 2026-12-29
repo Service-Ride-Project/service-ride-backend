@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'profile' => [
-        'retrieved' => 'Akun berhasil diambil.',
-        'updated' => 'Profil Anda berhasil diperbarui.',
-        'photo_updated' => 'Foto profil Anda berhasil diperbarui.',
-        'photo_failed' => 'Foto profil tidak dapat disimpan. Silakan coba lagi.',
-    ],
+    'added' => 'Pengguna berhasil didaftarkan.',
+    'profile_updated' => 'Foto profil berhasil diperbarui.',
+    'password_incorrect' => 'Kata sandi saat ini tidak sesuai.',
+    'password_updated' => 'Kata sandi berhasil diperbarui.',
+    'invalid_key' => 'Field yang dipilih tidak dapat diperbarui.',
+    'updated' => 'Pengguna berhasil diperbarui.',
 ];

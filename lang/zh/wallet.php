@@ -1,0 +1,27 @@
+<?php
+
+return [
+    'topup_created' => '充值申请创建成功。',
+    'withdrawal_created' => '提现申请创建成功。',
+    'account_created' => '提现账户添加成功。',
+    'account_updated' => '提现账户更新成功。',
+    'account_deleted' => '提现账户删除成功。',
+    'account_unavailable' => '提现账户已不可用。',
+    'approved' => '交易审核通过。',
+    'rejected' => '交易已拒绝。',
+    'failed' => '交易已标记为失败。',
+    'cancelled' => '交易取消成功。',
+    'proof_uploaded' => '付款凭证上传成功。',
+    'proof_not_allowed' => '只能为待处理的充值上传付款凭证。',
+    'insufficient_balance' => '钱包余额不足以支付此金额。',
+    'not_pending' => '只能修改待处理的交易。',
+    'admin_only' => '只有管理员可以执行此操作。',
+    'percentage_fee_limit' => '百分比管理费不能超过 100。',
+    'payment_method_created' => '支付方式创建成功。',
+    'payment_method_updated' => '支付方式更新成功。',
+    'payment_method_category_created' => '支付方式分类创建成功。',
+    'payment_method_category_updated' => '支付方式分类更新成功。',
+    'bank_created' => '提现银行创建成功。',
+    'bank_updated' => '提现银行更新成功。',
+    'bank_deleted' => '提现银行删除成功。',
+];

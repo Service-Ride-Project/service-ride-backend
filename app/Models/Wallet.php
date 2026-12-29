@@ -2,34 +2,30 @@
 
 namespace App\Models;
 
+use App\Enums\WalletType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
-/**
- * Balance holder for one owner.
- *
- * Exactly one of user_id/business_id is set for normal wallets; a wallet
- * with BOTH null is the platform escrow account holding paid order funds
- * until settlement or refund.
- *
- * Money columns are typed as strings because the decimal cast returns the
- * database's fixed-point text, so no precision is lost over JSON.
- *
- * @property-read int $id
- * @property-read int|null $user_id
- * @property-read int|null $business_id
- * @property-read string $balance
- * @property-read \Illuminate\Support\Carbon|null $created_at
- * @property-read \Illuminate\Support\Carbon|null $updated_at
- */
 class Wallet extends Model
 {
-    protected $guarded = [
-        'id',
-        'created_at',
-        'updated_at',
-    ];
+    protected $table = 'wallet';
+
+    protected $guarded = ['id', 'created_at', 'updated_at'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Wallet $wallet): void {
+            if ($wallet->type === WalletType::Individual && $wallet->user_id === null) {
+                throw new InvalidArgumentException('An individual wallet requires a user.');
+            }
+
+            if ($wallet->type === WalletType::Business && $wallet->business_id === null) {
+                throw new InvalidArgumentException('A business wallet requires a business.');
+            }
+        });
+    }
 
     public function user(): BelongsTo
     {
@@ -38,7 +34,7 @@ class Wallet extends Model
 
     public function business(): BelongsTo
     {
-        return $this->belongsTo(Businesses::class);
+        return $this->belongsTo(Business::class);
     }
 
     public function transactions(): HasMany
@@ -49,7 +45,8 @@ class Wallet extends Model
     protected function casts(): array
     {
         return [
-            'balance' => 'decimal:2',
+            'type' => WalletType::class,
+            'balance' => 'integer',
         ];
     }
 }

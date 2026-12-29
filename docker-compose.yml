@@ -1,0 +1,86 @@
+# Local development for the Service Ride API.
+#
+# Uses the PostgreSQL container that is already running on `rvintech-network`
+# (rvintech-database-postgresql) instead of starting a second database.
+# Database name, user and password are read from .env, so no secret lives here.
+#
+#   docker compose up -d --build
+#   docker compose exec api php artisan migrate
+#   open http://localhost:8000
+
+services:
+  api:
+    build: .
+    container_name: service-ride-api
+    working_dir: /app
+    # Source is mounted live. vendor/ lives in a named volume so the macOS
+    # vendor folder is never used inside the Linux container.
+    volumes:
+      - ./:/app
+      - api_vendor:/app/vendor
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: >
+      sh -c "[ -f vendor/autoload.php ] || composer install --no-interaction;
+      php artisan serve --host=0.0.0.0 --port=8000"
+    networks:
+      - rvintech-network
+    restart: unless-stopped
+
+  # Queue worker: runs jobs (email) from RabbitMQ. Same code and vendor volume as api.
+  worker:
+    build: .
+    container_name: service-ride-worker
+    working_dir: /app
+    volumes:
+      - ./:/app
+      - api_vendor:/app/vendor
+    command: php artisan queue:work rabbitmq --tries=3 --sleep=1 --no-interaction
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - rvintech-network
+    depends_on:
+      - rabbitmq
+    restart: unless-stopped
+
+  # Message broker for queued jobs (email). Same user and password as PostgreSQL,
+  # taken from .env. Management UI at http://localhost:15672.
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: service-ride-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${DB_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${DB_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    networks:
+      - rvintech-network
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  # Local mail catcher. SMTP for the app on port 1025, web UI on port 8025.
+  # Open http://localhost:8025 to read the emails (HTML and plain text).
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: service-ride-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    networks:
+      - rvintech-network
+    restart: unless-stopped
+
+networks:
+  rvintech-network:
+    external: true
+
+volumes:
+  api_vendor:

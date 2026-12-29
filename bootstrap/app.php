@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\SetApiLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -13,12 +14,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // Catalog routes are gated by business member role, shopping routes by
-        // account kind (see app/Http/Middleware).
-        $middleware->alias([
-            'business.staff' => \App\Http\Middleware\EnsureBusinessStaff::class,
-            'account' => \App\Http\Middleware\EnsureAccountRole::class,
-            'account.verified' => \App\Http\Middleware\EnsureAccountVerified::class,
+        $middleware->api(append: [
+            SetApiLocale::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

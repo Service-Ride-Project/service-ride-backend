@@ -1,164 +1,114 @@
 <?php
 
+use App\Http\Controllers\Admin\BusinessApplicationController as AdminBusinessApplicationController;
+use App\Http\Controllers\Admin\PaymentMethodCategoryController as AdminPaymentMethodCategoryController;
+use App\Http\Controllers\Admin\PaymentMethodController as AdminPaymentMethodController;
+use App\Http\Controllers\Admin\WalletTransactionController as AdminWalletTransactionController;
+use App\Http\Controllers\Admin\WithdrawalBankController as AdminWithdrawalBankController;
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\BusinessOrderController;
-use App\Http\Controllers\BusinessController;
-use App\Http\Controllers\CatalogController;
-use App\Http\Controllers\BusinessEmployeeController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\CategoryController;
-use App\Http\Controllers\DiscountController;
-use App\Http\Controllers\EmailVerificationController;
-use App\Http\Controllers\InvoiceController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\PasswordResetController;
+use App\Http\Controllers\DemoRoleController;
+use App\Http\Controllers\BusinessApplicationController;
+use App\Http\Controllers\PaymentMethodCategoryController;
 use App\Http\Controllers\PaymentMethodController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\ProductImageController;
-use App\Http\Controllers\ProductVariantController;
-use App\Http\Controllers\SearchController;
-use App\Http\Controllers\SuperAdminOrderController;
-use App\Http\Controllers\UserProfileController;
-use App\Http\Controllers\SuperAdminPaymentMethodController;
-use App\Http\Controllers\UserAddressController;
+use App\Http\Controllers\RegionController;
+use App\Http\Controllers\SecurityController;
 use App\Http\Controllers\WalletController;
-use Illuminate\Http\Request;
+use App\Http\Controllers\WithdrawalAccountController;
+use App\Http\Controllers\WithdrawalBankController;
+use App\Http\Middleware\EnsureUserIsAdmin;
 use Illuminate\Support\Facades\Route;
 
-// Public auth endpoints: max 5 attempts per minute per IP.
-Route::post('/register', [AuthController::class, 'registerUser'])->middleware('throttle:5,1');
-Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
-Route::post('/forgot-password', [PasswordResetController::class, 'forgot'])->middleware('throttle:5,1');
-Route::post('/forgot-password/verify', [PasswordResetController::class, 'verifyCode'])->middleware('throttle:10,1');
-Route::post('/forgot-password/reset', [PasswordResetController::class, 'reset'])->middleware('throttle:10,1');
+Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
+Route::post('/reset-password', [AuthController::class, 'resetPassword']);
+Route::get('/email/verify/{id}/{hash}', [AuthController::class, 'verifyEmail'])
+    ->middleware('signed')
+    ->name('verification.verify');
 
-Route::post('/business/register', [BusinessController::class, 'register']);
+Route::get('/health', fn () => response()->json([
+    'status' => 'ok',
+    'timestamp' => now()->toIso8601String(),
+]));
 
-// Public marketplace browse (30 requests/minute per IP).
-Route::middleware('throttle:30,1')->group(function (): void {
-    Route::get('/categories', [CatalogController::class, 'categories']);
-    Route::get('/products', [CatalogController::class, 'products']);
-    Route::get('/products/{slug}', [CatalogController::class, 'product'])->where('slug', '[A-Za-z0-9\-]+');
-    Route::get('/couriers', [CatalogController::class, 'couriers']);
-    Route::get('/search', [SearchController::class, 'search']);
+Route::middleware('auth:sanctum')->patch('/demo/role', [DemoRoleController::class, 'update']);
+
+Route::prefix('regions')->group(function () {
+    Route::get('/provinces', [RegionController::class, 'provinces']);
+    Route::get('/regencies', [RegionController::class, 'regencies']);
+    Route::get('/regencies/{code}/districts', [RegionController::class, 'districts']);
+    Route::get('/postal-codes/{postalCode}', [RegionController::class, 'postalCode']);
 });
 
-// Authenticated (bearer token required). Logout and email verification work
-// for unverified accounts; every feature below them needs a verified, unblocked
-// account (account.verified).
-Route::middleware('auth:api')->group(function (): void {
-    Route::post('/logout', [AuthController::class, 'logout'])->middleware('throttle:5,1');
-    Route::post('/email/verification/send', [EmailVerificationController::class, 'send'])->middleware('throttle:5,1');
-    Route::post('/email/verification/confirm', [EmailVerificationController::class, 'confirm'])->middleware('throttle:10,1');
+Route::get('/user', [AuthController::class, 'getUser'])->middleware('auth:sanctum');
+Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::post('/email/verification-notification', [AuthController::class, 'resendVerification'])->middleware('auth:sanctum');
 
-    Route::middleware('account.verified')->group(function (): void {
+Route::middleware('auth:sanctum')->prefix('user')->group(function () {
+    Route::patch('/password', [SecurityController::class, 'updatePassword']);
+    Route::post('/profile', [AccountController::class, 'updateProfile']);
+    Route::post('/email', [AccountController::class, 'updateEmail']);
 
-        // Personal wallet (regular users only; business accounts use the
-        // /business/{slug}/wallet routes below).
-        Route::get('/wallet', [WalletController::class, 'show']);
-        Route::get('/wallet/transactions', [WalletController::class, 'transactions']);
-        Route::post('/wallet/topup', [WalletController::class, 'topup'])->middleware('throttle:5,1');
-        Route::post('/wallet/withdraw', [WalletController::class, 'withdraw'])->middleware('throttle:5,1');
-
-        Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
-
-        // The caller's own role in a business, and the owner's team list. Outside
-        // business.staff so every member role can read its own role.
-        Route::prefix('business/{slug}')
-            ->where(['slug' => '[A-Za-z0-9\-]+'])
-            ->group(function (): void {
-                Route::get('/me', [BusinessEmployeeController::class, 'me']);
-                Route::get('/employees', [BusinessEmployeeController::class, 'index']);
-            });
-
-        // Business wallet, OWNER-only per business.
-        Route::prefix('business/{slug}')
-            ->where(['slug' => '[A-Za-z0-9\-]+'])
-            ->group(function (): void {
-                Route::get('/wallet', [WalletController::class, 'businessShow']);
-                Route::get('/wallet/transactions', [WalletController::class, 'businessTransactions']);
-                Route::post('/wallet/topup', [WalletController::class, 'businessTopup'])->middleware('throttle:5,1');
-                Route::post('/wallet/withdraw', [WalletController::class, 'businessWithdraw'])->middleware('throttle:5,1');
-            });
-
-        // Business catalog. business.staff resolves the slug (404 unknown) and
-        // requires a business.owner or business.warehouse role (403 otherwise); Service Ride
-        // staff accounts pass for moderation. The create routes additionally require
-        // a business account so new rows always belong to a real business.
-        Route::prefix('business/{slug}')
-            ->where(['slug' => '[A-Za-z0-9\-]+'])
-            ->middleware('business.staff')
-            ->group(function (): void {
-                Route::get('/categories', [CategoryController::class, 'index']);
-                Route::post('/categories', [CategoryController::class, 'store'])
-                    ->middleware(['account:business', 'throttle:5,1']);
-                Route::get('/categories/{category}', [CategoryController::class, 'show']);
-                Route::patch('/categories/{category}', [CategoryController::class, 'update'])->middleware('throttle:5,1');
-                Route::delete('/categories/{category}', [CategoryController::class, 'destroy'])->middleware('throttle:5,1');
-
-                Route::get('/products', [ProductController::class, 'index']);
-                Route::post('/products', [ProductController::class, 'store'])
-                    ->middleware(['account:business', 'throttle:5,1']);
-                Route::get('/products/{product}', [ProductController::class, 'show']);
-                Route::patch('/products/{product}', [ProductController::class, 'update'])->middleware('throttle:5,1');
-                Route::delete('/products/{product}', [ProductController::class, 'destroy'])->middleware('throttle:5,1');
-
-                Route::post('/products/{product}/images', [ProductImageController::class, 'store'])
-                    ->middleware(['account:business', 'throttle:10,1']);
-                Route::delete('/products/{product}/images/{image}', [ProductImageController::class, 'destroy'])->middleware('throttle:10,1');
-
-                Route::post('/products/{product}/variants', [ProductVariantController::class, 'store'])
-                    ->middleware(['account:business', 'throttle:5,1']);
-                Route::patch('/products/{product}/variants/{variant}', [ProductVariantController::class, 'update'])->middleware('throttle:5,1');
-                Route::delete('/products/{product}/variants/{variant}', [ProductVariantController::class, 'destroy'])->middleware('throttle:5,1');
-
-                Route::get('/orders', [BusinessOrderController::class, 'index']);
-                Route::get('/orders/{shop}', [BusinessOrderController::class, 'show']);
-                Route::get('/orders/{shop}/invoice', [InvoiceController::class, 'shop']);
-                Route::patch('/orders/{shop}/status', [BusinessOrderController::class, 'updateStatus'])->middleware('throttle:30,1');
-
-                Route::get('/discounts', [DiscountController::class, 'index']);
-                Route::post('/discounts', [DiscountController::class, 'store'])
-                    ->middleware(['account:business', 'throttle:5,1']);
-                Route::get('/discounts/{discount}', [DiscountController::class, 'show']);
-                Route::patch('/discounts/{discount}', [DiscountController::class, 'update'])->middleware('throttle:5,1');
-                Route::delete('/discounts/{discount}', [DiscountController::class, 'destroy'])->middleware('throttle:5,1');
-            });
-
-        // Shopping flows: regular user accounts only.
-        Route::middleware('account:user')->group(function (): void {
-            Route::get('/cart', [CartController::class, 'index']);
-            Route::post('/cart/items', [CartController::class, 'store'])->middleware('throttle:5,1');
-            Route::patch('/cart/items/{item}', [CartController::class, 'update'])->middleware('throttle:5,1');
-            Route::delete('/cart/items/{item}', [CartController::class, 'destroy'])->middleware('throttle:5,1');
-            Route::delete('/cart', [CartController::class, 'clear'])->middleware('throttle:5,1');
-
-            Route::get('/addresses', [UserAddressController::class, 'index']);
-            Route::post('/addresses', [UserAddressController::class, 'store'])->middleware('throttle:5,1');
-            Route::patch('/addresses/{address}', [UserAddressController::class, 'update'])->middleware('throttle:5,1');
-            Route::delete('/addresses/{address}', [UserAddressController::class, 'destroy'])->middleware('throttle:5,1');
-
-            Route::post('/orders/checkout', [OrderController::class, 'checkout'])->middleware('throttle:5,1');
-            Route::get('/orders', [OrderController::class, 'index']);
-            Route::get('/orders/{order}', [OrderController::class, 'show']);
-            Route::post('/orders/{order}/cancel', [OrderController::class, 'cancel'])->middleware('throttle:5,1');
-            Route::get('/orders/{order}/invoice', [InvoiceController::class, 'order']);
-            Route::post('/orders/{order}/confirm', [OrderController::class, 'confirm'])->middleware('throttle:5,1');
-        });
-
-        // Platform administration: super admin accounts only.
-        Route::prefix('super-admin')
-            ->middleware('account:super_admin')
-            ->group(function (): void {
-                Route::get('/payment-methods', [SuperAdminPaymentMethodController::class, 'index']);
-            Route::get('/orders/{order}/invoice', [InvoiceController::class, 'platform']);
-            Route::post('/orders/{order}/confirm', [SuperAdminOrderController::class, 'confirm'])->middleware('throttle:10,1');
-                Route::post('/payment-methods', [SuperAdminPaymentMethodController::class, 'store'])->middleware('throttle:10,1');
-                Route::patch('/payment-methods/{method}', [SuperAdminPaymentMethodController::class, 'update'])->middleware('throttle:10,1');
-            });
+    Route::prefix('sessions')->group(function () {
+        Route::get('/', [AccountController::class, 'sessions']);
+        Route::delete('/others', [AccountController::class, 'revokeOtherSessions']);
+        Route::delete('/{token}', [AccountController::class, 'revokeSession']);
     });
 
-    Route::get('/user', [UserProfileController::class, 'show']);
-    Route::patch('/user', [UserProfileController::class, 'update'])->middleware('throttle:10,1');
-    Route::post('/user/profile-photo', [UserProfileController::class, 'photo'])->middleware('throttle:5,1');
+    Route::prefix('two-factor')->group(function () {
+        Route::get('/', [SecurityController::class, 'twoFactorStatus']);
+        Route::post('/setup', [SecurityController::class, 'twoFactorSetup']);
+        Route::post('/confirm', [SecurityController::class, 'twoFactorConfirm']);
+        Route::post('/recovery-codes', [SecurityController::class, 'twoFactorRecoveryCodes']);
+        Route::delete('/', [SecurityController::class, 'twoFactorDisable']);
+    });
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/wallets', [WalletController::class, 'index']);
+    Route::get('/wallets/{wallet}', [WalletController::class, 'show']);
+    Route::get('/wallets/{wallet}/transactions', [WalletController::class, 'transactions']);
+    Route::get('/wallets/{wallet}/transactions/{transaction}', [WalletController::class, 'transaction']);
+    Route::post('/wallets/{wallet}/transactions/{transaction}/proof', [WalletController::class, 'proof']);
+    Route::post('/wallets/{wallet}/transactions/{transaction}/cancel', [WalletController::class, 'cancel']);
+    Route::post('/wallets/{wallet}/topups', [WalletController::class, 'topup']);
+    Route::post('/wallets/{wallet}/withdrawals', [WalletController::class, 'withdraw']);
+
+    Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+    Route::get('/payment-method-categories', [PaymentMethodCategoryController::class, 'index']);
+    Route::get('/withdrawal-banks', [WithdrawalBankController::class, 'index']);
+
+    Route::get('/business-applications', [BusinessApplicationController::class, 'index']);
+    Route::post('/business-applications', [BusinessApplicationController::class, 'store']);
+    Route::post('/business-applications/{business}/documents', [BusinessApplicationController::class, 'uploadDocument']);
+
+    Route::get('/withdrawal-accounts', [WithdrawalAccountController::class, 'index']);
+    Route::post('/withdrawal-accounts', [WithdrawalAccountController::class, 'store']);
+    Route::patch('/withdrawal-accounts/{account}', [WithdrawalAccountController::class, 'update']);
+    Route::delete('/withdrawal-accounts/{account}', [WithdrawalAccountController::class, 'destroy']);
+
+    Route::middleware(EnsureUserIsAdmin::class)->prefix('admin')->group(function () {
+        Route::get('/wallet-transactions', [AdminWalletTransactionController::class, 'index']);
+        Route::patch('/wallet-transactions/{transaction}', [AdminWalletTransactionController::class, 'review']);
+        Route::get('/wallet-transactions/{transaction}/proof', [AdminWalletTransactionController::class, 'proof']);
+
+        Route::get('/payment-methods', [AdminPaymentMethodController::class, 'index']);
+        Route::post('/payment-methods', [AdminPaymentMethodController::class, 'store']);
+        Route::patch('/payment-methods/{paymentMethod}', [AdminPaymentMethodController::class, 'update']);
+
+        Route::get('/payment-method-categories', [AdminPaymentMethodCategoryController::class, 'index']);
+        Route::post('/payment-method-categories', [AdminPaymentMethodCategoryController::class, 'store']);
+        Route::patch('/payment-method-categories/{category}', [AdminPaymentMethodCategoryController::class, 'update']);
+
+        Route::get('/business-applications', [AdminBusinessApplicationController::class, 'index']);
+        Route::get('/business-applications/{business}', [AdminBusinessApplicationController::class, 'show']);
+        Route::get('/licensing-documents/{document}/file', [AdminBusinessApplicationController::class, 'download']);
+        Route::patch('/licensing-documents/{document}/approve', [AdminBusinessApplicationController::class, 'approve']);
+        Route::patch('/licensing-documents/{document}/reject', [AdminBusinessApplicationController::class, 'reject']);
+
+        Route::post('/withdrawal-banks', [AdminWithdrawalBankController::class, 'store']);
+        Route::post('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'update']);
+        Route::delete('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'destroy']);
+    });
 });

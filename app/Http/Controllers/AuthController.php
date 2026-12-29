@@ -2,151 +2,346 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\OtpPurposeEnum;
-use App\Http\Requests\AuthLoginRequest;
-use App\Http\Requests\AuthRegisterUserRequest;
-use App\Http\Resources\LoginResource;
-use App\Jobs\SendOtpJob;
-use App\Services\BusinessService;
+use App\Enums\Role;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Requests\Auth\RegisterRequest;
+use App\Jobs\SendForgotPasswordEmail;
+use App\Jobs\SendVerifyEmail;
+use App\Models\User;
+use App\Services\TwoFactorService;
 use App\Services\UserService;
-use App\Services\WalletService;
-use Dedoc\Scramble\Attributes\Response as OpenApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
-use Illuminate\Support\Facades\DB;
-use Laravel\Passport\AccessToken;
-use Throwable;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
+use OpenApi\Attributes as OA;
+use Symfony\Component\HttpFoundation\Response;
 
-/**
- * Public authentication endpoints for individual (non-business) accounts.
- *
- * All routes are throttle-guarded (5 requests/minute) at the route file.
- */
 class AuthController extends Controller
 {
     /**
-     * Register an individual user account.
+     * Authenticate a user by email and password and issue a 30-day Sanctum token.
      *
-     * Persists the account together with its personal wallet in one
-     * transaction, then queues a verification code email. The account
-     * may already log in before verifying; the login response then carries
-     * not_verified_email = true so the client can route the user to the
-     * resend-verification screen.
-     *
-     * @param AuthRegisterUserRequest $request Validated name, unique email and
-     *        confirmed password.
-     * @param UserService $users Owns the user create.
-     * @param WalletService $wallets Owns the wallet auto-provisioning.
-     * @return JsonResponse 201 with message and data.user_id on success;
-     *         422 on validation failure; 500 with a generic message when the
-     *         inserts fail (nothing saved, no email queued).
+     * @param  LoginRequest  $request  The validated login request containing email and password
+     * @return JsonResponse 200 with the token and user on success, or 401 with an error message
      */
-    #[OpenApiResponse(201, 'Account created and the verification email queued. The account may log in immediately but is treated as not verified until the link is used.')]
-    #[OpenApiResponse(500, 'Server error during creation; nothing was saved and no email was sent. Safe to retry.')]
-    public function registerUser(AuthRegisterUserRequest $request, UserService $users, WalletService $wallets): JsonResponse
+    #[OA\Post(
+        path: '/api/login',
+        summary: 'Log in with email and password',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ['email', 'password'],
+                properties: [
+                    new OA\Property(property: 'email', type: 'string', format: 'email', example: 'user@example.com', maxLength: 255),
+                    new OA\Property(property: 'password', type: 'string', format: 'password', example: 'password'),
+                ],
+            ),
+        ),
+        tags: ['Auth'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Token and user on success',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'token', type: 'string'),
+                        new OA\Property(property: 'token_type', type: 'string', example: 'Bearer'),
+                        new OA\Property(property: 'user', type: 'object'),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 401,
+                description: 'Invalid email or password',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Validation error',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+        ],
+    )]
+    public function login(LoginRequest $request): JsonResponse
     {
-        $data = $request->validated();
+        $credentials = $request->validated();
 
-        try {
-            $user = DB::transaction(function () use ($data, $users, $wallets) {
-                $created = $users->store($data['name'], $data['email'], $data['password']);
-                $wallets->ensureUserWallet($created);
+        $user = User::where('email', $credentials['email'])->first();
 
-                return $created;
-            });
-        } catch (Throwable $e) {
-            report($e);
-
-            return response()->json([
-                'message' => __('auth.register.failed'),
-            ], Response::HTTP_INTERNAL_SERVER_ERROR);
-        }
-
-        SendOtpJob::dispatch($user, OtpPurposeEnum::VerifyEmail);
-
-        return response()->json([
-            'message' => __('auth.register.success'),
-            'data' => [
-                'user_id' => $user->id,
-            ],
-        ], Response::HTTP_CREATED);
-    }
-
-    /**
-     * Log in any account kind with email and password and issue a Passport token.
-     *
-     * The same endpoint serves individual, business and Service Ride staff
-     * accounts. Business access is not bound to the token: business routes
-     * check the membership of the business in their own URL on every request,
-     * and the response lists the memberships so the client can pick one.
-     * Unverified accounts log in and receive not_verified_email = true; only
-     * blocked accounts are refused.
-     *
-     * @param AuthLoginRequest $request Email + plain-text password pair.
-     * @param UserService $users Credential verification and login gating.
-     * @param BusinessService $businessService Lists the account's business memberships.
-     * @return JsonResponse 200 with data.access_token (RS256 JWT, 15-day
-     *         expiry), token_type Bearer, expires_in seconds,
-     *         data.not_verified_email, data.user {id, name, email, role} and
-     *         data.businesses (empty unless the account is a member of a
-     *         business); 401 on any credential mismatch (message identical for
-     *         unknown email and wrong password); 403 when the account is
-     *         blocked; 422 when the input is invalid; 429 when rate limited.
-     */
-    #[OpenApiResponse(200, 'Bearer token issued. Check data.not_verified_email to choose the landing screen, data.user.role to choose the surface, and data.businesses for the business memberships.', type: 'array{message: string, data: LoginResource}')]
-    #[OpenApiResponse(401, 'Unknown email or wrong password; the message is identical for both cases.')]
-    #[OpenApiResponse(403, 'The account is blocked.')]
-    public function login(AuthLoginRequest $request, UserService $users, BusinessService $businessService): JsonResponse
-    {
-        $user = $users->verifyCredentials($request->input('email'), $request->input('password'));
-        if ($user === null) {
+        if (! $user || ! Hash::check($credentials['password'], $user->password)) {
             return response()->json([
                 'message' => __('auth.failed'),
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        $gate = $users->loginGate($user);
-        if ($gate === 'blocked') {
-            return response()->json([
-                'message' => __('auth.login.blocked'),
-            ], Response::HTTP_FORBIDDEN);
+        if ($user->two_factor_confirmed_at !== null) {
+            $code = $credentials['code'] ?? null;
+            $recoveryCode = $credentials['recovery_code'] ?? null;
+
+            if (blank($code) && blank($recoveryCode)) {
+                return response()->json([
+                    'two_factor_required' => true,
+                    'message' => __('security.two_factor.required'),
+                ], Response::HTTP_ACCEPTED);
+            }
+
+            if (! app(TwoFactorService::class)->verifyLogin($user, $code, $recoveryCode)) {
+                return response()->json([
+                    'message' => __('security.two_factor.invalid_code'),
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
         }
 
-        $token = $user->createToken('api');
+        $newToken = $user->createToken(
+            name: 'auth-token',
+            expiresAt: now()->addDays(30),
+        );
+        $newToken->accessToken->forceFill([
+            'ip_address' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 255),
+        ])->save();
+        $token = $newToken->plainTextToken;
 
         return response()->json([
-            'message' => __('auth.login.success'),
-            'data' => LoginResource::make([
-                'token' => $token,
-                'user' => $user,
-                'not_verified_email' => $gate === 'unverified',
-                'memberships' => $businessService->memberships($user),
-            ])->resolve($request),
+            'token' => $token,
+            'token_type' => 'Bearer',
+            'user' => $user,
         ], Response::HTTP_OK);
     }
 
     /**
-     * Revoke the access token used for this request (logout).
+     * Register a new user. The email is marked as verified automatically in local development.
      *
-     * Works for any authenticated account, verified or not: logging out is
-     * never blocked. Only the presented token is revoked, so the same user
-     * stays signed in on other devices.
-     *
-     * @param Request $request Authenticated via the passport guard.
-     * @return JsonResponse 200 with a confirmation message; 401 when no
-     *         valid bearer token was presented; 429 when rate limited.
+     * @param  RegisterRequest  $request  The validated registration request
+     * @param  UserService  $users  Service that creates the user
+     * @return JsonResponse 201 with a success message
      */
-    #[OpenApiResponse(200, 'The presented token is revoked; later calls with it return 401. Sessions on other devices stay valid.')]
-    public function logout(Request $request): JsonResponse
+    #[OA\Post(
+        path: '/api/register',
+        summary: 'Register a new user',
+        requestBody: new OA\RequestBody(
+            required: true,
+            content: new OA\JsonContent(
+                required: ['name', 'email', 'password', 'password_confirmation'],
+                properties: [
+                    new OA\Property(property: 'name', type: 'string', example: 'John Doe', maxLength: 255),
+                    new OA\Property(property: 'email', type: 'string', format: 'email', example: 'user@example.com', maxLength: 255),
+                    new OA\Property(property: 'date_of_birth', type: 'string', format: 'date', example: '1995-08-17', nullable: true),
+                    new OA\Property(property: 'gender', type: 'string', enum: ['male', 'female'], example: 'male', nullable: true),
+                    new OA\Property(property: 'role', type: 'string', example: 'user', nullable: true),
+                    new OA\Property(property: 'password', type: 'string', format: 'password', example: 'password123', minLength: 8),
+                    new OA\Property(property: 'password_confirmation', type: 'string', format: 'password', example: 'password123', minLength: 8),
+                ],
+            ),
+        ),
+        tags: ['Auth'],
+        responses: [
+            new OA\Response(
+                response: 201,
+                description: 'User registered',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Validation error',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+        ],
+    )]
+    public function register(RegisterRequest $request, UserService $users): JsonResponse
     {
-        $token = $request->user()->currentAccessToken();
-        if ($token instanceof AccessToken) {
-            $token->revoke();
+        $data = $request->validated();
+        $data['role'] = Role::User;
+
+        $result = $users->add($data);
+
+        SendVerifyEmail::dispatch(User::where('email', $data['email'])->firstOrFail());
+
+        return response()->json([
+            'message' => $result['message'],
+        ], Response::HTTP_CREATED);
+    }
+
+    /**
+     * Accept a password reset request. When the account exists, a reset token is created
+     * and the reset email is queued. The response is the same either way, so it does not reveal accounts.
+     *
+     * @return JsonResponse 200 with a success message
+     */
+    #[OA\Post(
+        path: '/api/forgot-password',
+        summary: 'Request a password reset link',
+        tags: ['Auth'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'Reset request accepted',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+        ],
+    )]
+    public function forgotPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if ($user !== null) {
+            $token = Password::broker()->createToken($user);
+
+            SendForgotPasswordEmail::dispatch($user->email, $user->name, $token);
         }
 
         return response()->json([
-            'message' => __('auth.logout.success'),
+            'message' => __('passwords.sent'),
         ], Response::HTTP_OK);
+    }
+
+    /**
+     * Set a new password using the token from the reset email. All existing API tokens are revoked.
+     *
+     * @return JsonResponse 200 when the password is changed, 422 when the token or email is invalid
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
+        ]);
+
+        $status = Password::reset(
+            $data,
+            function (User $user, string $password): void {
+                $user->forceFill(['password' => Hash::make($password)])->save();
+                $user->tokens()->delete();
+            },
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json(['message' => __($status)], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return response()->json(['message' => __($status)], Response::HTTP_OK);
+    }
+
+    /**
+     * Revoke the access token used for this request.
+     *
+     * @return JsonResponse 200 after the token is deleted
+     */
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['message' => 'Logged out.'], Response::HTTP_OK);
+    }
+
+    /**
+     * Mark the user's email as verified. The link comes from the verification email and must be signed.
+     * On success the browser is sent to the frontend.
+     */
+    public function verifyEmail(int $id, string $hash): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            abort(Response::HTTP_FORBIDDEN);
+        }
+
+        if ($user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return redirect(config('services.frontend.url').'/verify-email?status=verified');
+    }
+
+    /**
+     * Queue another verification email for the authenticated user.
+     *
+     * @return JsonResponse 200 when the email is queued or already verified
+     */
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->email_verified_at !== null) {
+            return response()->json(['message' => 'Email already verified.'], Response::HTTP_OK);
+        }
+
+        SendVerifyEmail::dispatch($user);
+
+        return response()->json(['message' => 'Verification email queued.'], Response::HTTP_OK);
+    }
+
+    /**
+     * Return the currently authenticated user.
+     *
+     * @return JsonResponse 200 with the authenticated user
+     */
+    #[OA\Get(
+        path: '/api/user',
+        summary: 'Get the authenticated user',
+        security: [['sanctum' => []]],
+        tags: ['Auth'],
+        responses: [
+            new OA\Response(
+                response: 200,
+                description: 'The authenticated user',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'id', type: 'integer', example: 1),
+                        new OA\Property(property: 'name', type: 'string', example: 'John Doe'),
+                        new OA\Property(property: 'email', type: 'string', format: 'email', example: 'user@example.com'),
+                        new OA\Property(property: 'date_of_birth', type: 'string', format: 'date', example: '1995-08-17', nullable: true),
+                        new OA\Property(property: 'gender', type: 'string', example: 'male', nullable: true, enum: ['male', 'female']),
+                        new OA\Property(property: 'role', type: 'string', example: 'user'),
+                        new OA\Property(property: 'email_verified_at', type: 'string', format: 'date-time', nullable: true),
+                        new OA\Property(property: 'profile', type: 'string', nullable: true),
+                        new OA\Property(property: 'created_at', type: 'string', format: 'date-time'),
+                        new OA\Property(property: 'updated_at', type: 'string', format: 'date-time'),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 401,
+                description: 'Unauthenticated',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string'),
+                    ],
+                ),
+            ),
+        ],
+    )]
+    public function getUser(): JsonResponse
+    {
+        return response()->json(auth()->user(), Response::HTTP_OK);
     }
 }

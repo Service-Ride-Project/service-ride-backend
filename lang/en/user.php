@@ -1,10 +1,10 @@
 <?php
 
 return [
-    'profile' => [
-        'retrieved' => 'Account retrieved.',
-        'updated' => 'Your profile was updated.',
-        'photo_updated' => 'Your profile photo was updated.',
-        'photo_failed' => 'The profile photo could not be saved. Please try again.',
-    ],
+    'added' => 'User registered successfully.',
+    'profile_updated' => 'Profile picture updated successfully.',
+    'password_incorrect' => 'The current password is incorrect.',
+    'password_updated' => 'Password updated successfully.',
+    'invalid_key' => 'The selected field cannot be updated.',
+    'updated' => 'User updated successfully.',
 ];

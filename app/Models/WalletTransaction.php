@@ -2,70 +2,101 @@
 
 namespace App\Models;
 
-use App\Enums\WalletTransactionStatusEnum;
-use App\Enums\WalletTransactionTypeEnum;
+use App\Enums\PaymentProofStatus;
+use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use InvalidArgumentException;
 
 /**
- * Immutable ledger row of a wallet movement.
+ * A single entry in a wallet's history: a top up or a withdrawal.
  *
- * type: topup | withdrawal | purchase | refund | settlement;
- * amount is a positive magnitude, direction follows the type
- * (purchase/withdrawal debit, the rest credit) and balance_after records
- * the wallet balance right after applying it.
+ * A top up requires a payment method and its snapshot. A proof of payment is optional and, once uploaded, needs a review status.
  *
- * Money columns are typed as strings because the decimal cast returns the
- * database's fixed-point text, so no precision is lost over JSON.
- *
- * @property-read int $id
- * @property-read string $uuid
- * @property-read int $wallet_id
- * @property-read WalletTransactionTypeEnum $type
- * @property-read string $amount
- * @property-read string $fee
- * @property-read string $balance_after
- * @property-read WalletTransactionStatusEnum $status
- * @property-read string|null $reference_type
- * @property-read int|null $reference_id
- * @property-read int|null $payment_method_id
- * @property-read array<string, mixed>|null $meta Frozen channel and destination snapshot.
- * @property-read \Illuminate\Support\Carbon|null $created_at
- * @property-read \Illuminate\Support\Carbon|null $updated_at
+ * @property-read Wallet|null $wallet
+ * @property-read PaymentMethod|null $paymentMethod
+ * @property-read WalletTransactionSnapshot[] $snapshots
  */
 class WalletTransaction extends Model
 {
-    protected $guarded = [
-        'id',
-        'created_at',
-        'updated_at',
-    ];
+    protected $guarded = ['id', 'created_at', 'updated_at'];
 
+    /**
+     * Register the model's event hooks.
+     *
+     * @throws InvalidArgumentException When the fields required by the transaction type or proof are missing
+     */
+    protected static function booted(): void
+    {
+        static::creating(function (WalletTransaction $transaction): void {
+            if ($transaction->type === WalletTransactionType::Topup && $transaction->payment_method_id === null) {
+                throw new InvalidArgumentException('A top up requires a payment method.');
+            }
+        });
+
+        static::saving(function (WalletTransaction $transaction): void {
+            if ($transaction->type === WalletTransactionType::Topup && $transaction->snapshot_payment_method === null) {
+                throw new InvalidArgumentException('A top up requires a payment method snapshot.');
+            }
+
+            if ($transaction->proof_file !== null && $transaction->proof_status === null) {
+                throw new InvalidArgumentException('An uploaded proof of payment requires a review status.');
+            }
+        });
+    }
+
+    /**
+     * Get the wallet this transaction belongs to.
+     *
+     * @return BelongsTo<Wallet, $this>
+     */
     public function wallet(): BelongsTo
     {
         return $this->belongsTo(Wallet::class);
     }
 
+    /**
+     * Get the payment method used for a top up, when it still exists.
+     *
+     * @return BelongsTo<PaymentMethod, $this>
+     */
     public function paymentMethod(): BelongsTo
     {
         return $this->belongsTo(PaymentMethod::class);
     }
 
-    public function reference(): MorphTo
+    public function userWithdrawal(): BelongsTo
     {
-        return $this->morphTo();
+        return $this->belongsTo(UserWithdrawals::class);
     }
 
+    /**
+     * Get the recorded status timeline of this transaction, oldest first.
+     *
+     * @return HasMany<WalletTransactionSnapshot, $this>
+     */
+    public function snapshots(): HasMany
+    {
+        return $this->hasMany(WalletTransactionSnapshot::class)->oldest();
+    }
+
+    /**
+     * Get the attribute casts for the model.
+     *
+     * @return array<string, string>
+     */
     protected function casts(): array
     {
         return [
-            'type' => WalletTransactionTypeEnum::class,
-            'status' => WalletTransactionStatusEnum::class,
-            'amount' => 'decimal:2',
-            'fee' => 'decimal:2',
-            'balance_after' => 'decimal:2',
-            'meta' => 'array',
+            'type' => WalletTransactionType::class,
+            'status' => WalletTransactionStatus::class,
+            'snapshot_payment_method' => 'array',
+            'proof_status' => PaymentProofStatus::class,
+            'amount' => 'integer',
+            'fee' => 'integer',
+            'due_at' => 'datetime',
         ];
     }
 }

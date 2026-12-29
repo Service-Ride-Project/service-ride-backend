@@ -4,34 +4,26 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Str;
 
-/**
- * Payment channel as offered to the wallet screens.
- */
 class PaymentMethodResource extends JsonResource
 {
-    /**
-     * @param Request $request The incoming request.
-     * @return array<string, mixed> Channel identity, direction support,
-     *         per-direction fee type/value, amount limits and the active flag.
-     */
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->resource->id,
-            'name' => $this->resource->name,
-            'logo' => $this->resource->logo,
-            'supports_topup' => $this->resource->supports_topup,
-            'supports_withdrawal' => $this->resource->supports_withdrawal,
-            'topup_fee_type' => $this->resource->topup_fee_type->wire(),
-            'topup_fee_value' => $this->resource->topup_fee_value,
-            'withdrawal_fee_type' => $this->resource->withdrawal_fee_type->wire(),
-            'withdrawal_fee_value' => $this->resource->withdrawal_fee_value,
-            'min_topup' => $this->resource->min_topup,
-            'max_topup' => $this->resource->max_topup,
-            'min_withdrawal' => $this->resource->min_withdrawal,
-            'max_withdrawal' => $this->resource->max_withdrawal,
-            'is_active' => (bool) $this->resource->is_active,
+            'id' => $this->id,
+            'name' => $this->name,
+            'category' => $this->whenLoaded('category', fn () => $this->category === null ? null : [
+                'id' => $this->category->id,
+                'name' => $this->category->name,
+            ]),
+            'account_name' => $this->account_name,
+            'account_number' => $this->account_number,
+            'admin_fee_type' => Str::snake($this->admin_fee_type->name),
+            'admin_fee' => $this->admin_fee,
+            'instructions' => $this->instructions,
+            'presentation' => $this->presentation,
+            'is_active' => $this->is_active,
         ];
     }
 }

@@ -18,10 +18,6 @@ return [
         'key' => env('POSTMARK_API_KEY'),
     ],
 
-    'frontend' => [
-        'url' => env('FRONTEND_URL', 'http://localhost:5173'),
-    ],
-
     'resend' => [
         'key' => env('RESEND_API_KEY'),
     ],
@@ -30,6 +26,15 @@ return [
         'key' => env('AWS_ACCESS_KEY_ID'),
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
+    ],
+
+    'frontend' => [
+        'url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    ],
+
+    'regions' => [
+        'url' => env('REGIONS_API_URL', 'http://localhost:8080'),
+        'timeout' => env('REGIONS_API_TIMEOUT', 3),
     ],
 
     'slack' => [
