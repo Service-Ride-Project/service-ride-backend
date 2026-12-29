@@ -9,6 +9,13 @@ class Address extends Model
 {
     protected $table = 'address';
 
+    protected function casts(): array
+    {
+        return [
+            'snapshot_region' => 'array',
+        ];
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);

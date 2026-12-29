@@ -8,4 +8,11 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class Business extends Model
 {
     use SoftDeletes;
+
+    protected function casts(): array
+    {
+        return [
+            'snapshot_region' => 'array',
+        ];
+    }
 }
