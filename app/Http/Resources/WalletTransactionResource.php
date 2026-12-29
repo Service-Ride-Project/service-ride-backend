@@ -13,7 +13,7 @@ class WalletTransactionResource extends JsonResource
     public function toArray(Request $request): array
     {
         return [
-            'id' => $this->id,
+            'id' => $this->uuid,
             'wallet_id' => $this->wallet_id,
             'type' => Str::snake($this->type->name),
             'status' => Str::snake($this->status->name),

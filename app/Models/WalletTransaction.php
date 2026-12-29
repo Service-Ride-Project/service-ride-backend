@@ -8,6 +8,7 @@ use App\Enums\WalletTransactionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 
 /**
@@ -31,6 +32,8 @@ class WalletTransaction extends Model
     protected static function booted(): void
     {
         static::creating(function (WalletTransaction $transaction): void {
+            $transaction->uuid ??= (string) Str::uuid();
+
             if ($transaction->type === WalletTransactionType::Topup && $transaction->payment_method_id === null) {
                 throw new InvalidArgumentException('A top up requires a payment method.');
             }
@@ -80,6 +83,14 @@ class WalletTransaction extends Model
     public function snapshots(): HasMany
     {
         return $this->hasMany(WalletTransactionSnapshot::class)->oldest();
+    }
+
+    /**
+     * Route binding uses the public uuid, never the numeric id.
+     */
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
     }
 
     /**
