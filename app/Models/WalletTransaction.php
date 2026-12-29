@@ -21,6 +21,8 @@ use InvalidArgumentException;
  */
 class WalletTransaction extends Model
 {
+    protected $guarded = ['id', 'created_at', 'updated_at'];
+
     /**
      * Register the model's event hooks.
      *
@@ -65,6 +67,11 @@ class WalletTransaction extends Model
         return $this->belongsTo(PaymentMethod::class);
     }
 
+    public function userWithdrawal(): BelongsTo
+    {
+        return $this->belongsTo(UserWithdrawals::class);
+    }
+
     /**
      * Get the recorded status timeline of this transaction, oldest first.
      *
@@ -88,6 +95,8 @@ class WalletTransaction extends Model
             'snapshot_payment_method' => 'array',
             'proof_status' => PaymentProofStatus::class,
             'amount' => 'integer',
+            'fee' => 'integer',
+            'due_at' => 'datetime',
         ];
     }
 }
