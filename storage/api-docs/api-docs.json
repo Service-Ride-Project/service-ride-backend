@@ -91,6 +91,141 @@
                     }
                 ]
             }
+        },
+        "/api/regions/provinces": {
+            "get": {
+                "tags": [
+                    "Regions"
+                ],
+                "summary": "List all provinces",
+                "operationId": "5e6217d5cd88a7881179324fc9f991ba",
+                "responses": {
+                    "200": {
+                        "description": "List of provinces",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "503": {
+                        "description": "Regions service unavailable"
+                    }
+                }
+            }
+        },
+        "/api/regions/regencies": {
+            "get": {
+                "tags": [
+                    "Regions"
+                ],
+                "summary": "List regencies and cities, optionally filtered by province",
+                "operationId": "abc4cab1e46f61f905f341188d6fd02e",
+                "parameters": [
+                    {
+                        "name": "province_code",
+                        "in": "query",
+                        "description": "Province code (2 digits). Empty returns all regencies.",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "example": "11"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of regencies"
+                    },
+                    "422": {
+                        "description": "Validation error"
+                    },
+                    "503": {
+                        "description": "Regions service unavailable"
+                    }
+                }
+            }
+        },
+        "/api/regions/regencies/{code}/districts": {
+            "get": {
+                "tags": [
+                    "Regions"
+                ],
+                "summary": "List districts in a regency or city",
+                "operationId": "7889c9632d10f61365e3a6d8b138b0e8",
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "description": "Regency code in PP.KK format",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "example": "11.01"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of districts"
+                    },
+                    "400": {
+                        "description": "Invalid code format"
+                    },
+                    "404": {
+                        "description": "Regency not found"
+                    },
+                    "503": {
+                        "description": "Regions service unavailable"
+                    }
+                }
+            }
+        },
+        "/api/regions/postal-codes/{postalCode}": {
+            "get": {
+                "tags": [
+                    "Regions"
+                ],
+                "summary": "List every location that uses a postal code",
+                "operationId": "68f5ddd7e1591be98ba9eb1636b18553",
+                "parameters": [
+                    {
+                        "name": "postalCode",
+                        "in": "path",
+                        "description": "5-digit postal code",
+                        "required": true,
+                        "schema": {
+                            "type": "string",
+                            "pattern": "^\\d{5}$",
+                            "example": "10110"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "List of locations; one postal code can cover up to 9 districts"
+                    },
+                    "400": {
+                        "description": "Postal code is not 5 digits"
+                    },
+                    "404": {
+                        "description": "Postal code not found"
+                    },
+                    "503": {
+                        "description": "Regions service unavailable"
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -105,6 +240,10 @@
         {
             "name": "Auth",
             "description": "Auth"
+        },
+        {
+            "name": "Regions",
+            "description": "Regions"
         }
     ]
 }
