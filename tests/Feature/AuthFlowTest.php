@@ -36,7 +36,7 @@ it('builds the reset email with a frontend link that carries the token and email
     (new SendForgotPasswordEmail($user->email, $user->name, 'TOKEN123'))->handle();
 
     Mail::assertSent(ForgotPasswordMail::class, function (ForgotPasswordMail $mail) {
-        return str_contains($mail->resetUrl, '/atur-ulang-password?')
+        return str_contains($mail->resetUrl, '/reset-password?')
             && str_contains($mail->resetUrl, 'token=TOKEN123')
             && str_contains($mail->resetUrl, 'email=link%40example.test');
     });

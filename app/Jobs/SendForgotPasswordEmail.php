@@ -28,7 +28,7 @@ class SendForgotPasswordEmail implements ShouldQueue
      */
     public function handle(): void
     {
-        $resetUrl = config('services.frontend.url').'/atur-ulang-password?'.http_build_query([
+        $resetUrl = config('services.frontend.url').'/reset-password?'.http_build_query([
             'token' => $this->token,
             'email' => $this->email,
         ]);

@@ -279,7 +279,7 @@ class AuthController extends Controller
             $user->forceFill(['email_verified_at' => now()])->save();
         }
 
-        return redirect(config('services.frontend.url').'/verifikasi-email?status=verified');
+        return redirect(config('services.frontend.url').'/verify-email?status=verified');
     }
 
     /**
