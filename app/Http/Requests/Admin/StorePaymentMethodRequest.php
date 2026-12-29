@@ -22,6 +22,7 @@ class StorePaymentMethodRequest extends FormRequest
             'admin_fee_type' => ['required', 'in:percentage,nominal'],
             'admin_fee' => ['required', 'integer', 'min:0', 'max:2147483647'],
             'instructions' => ['nullable', 'string', 'max:20000'],
+            'presentation' => ['required', 'in:qr,code'],
             'is_active' => ['nullable', 'boolean'],
         ];
     }

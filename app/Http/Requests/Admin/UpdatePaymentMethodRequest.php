@@ -23,6 +23,7 @@ class UpdatePaymentMethodRequest extends FormRequest
             'admin_fee_type' => ['sometimes', 'required', 'in:percentage,nominal'],
             'admin_fee' => ['sometimes', 'required', 'integer', 'min:0', 'max:2147483647'],
             'instructions' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'presentation' => ['sometimes', 'required', 'in:qr,code'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }
