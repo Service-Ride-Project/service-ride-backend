@@ -23,11 +23,36 @@ class RegionController extends Controller
                 description: 'List of provinces',
                 content: new OA\JsonContent(
                     properties: [
-                        new OA\Property(property: 'data', type: 'array', items: new OA\Items(type: 'object')),
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(
+                                properties: [
+                                    new OA\Property(property: 'code', type: 'string', example: '11'),
+                                    new OA\Property(property: 'name', type: 'string', example: 'Aceh'),
+                                ],
+                                type: 'object',
+                            ),
+                        ),
                     ],
                 ),
             ),
-            new OA\Response(response: 503, description: 'Regions service unavailable'),
+            new OA\Response(
+                response: 503,
+                description: 'Regions service unavailable',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'internal'),
+                                new OA\Property(property: 'message', type: 'string', example: 'layanan wilayah sedang tidak tersedia'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
         ],
     )]
     public function provinces(): JsonResponse
@@ -45,13 +70,56 @@ class RegionController extends Controller
                 description: 'Province code (2 digits). Empty returns all regencies.',
                 in: 'query',
                 required: false,
-                schema: new OA\Schema(type: 'string', example: '11'),
+                schema: new OA\Schema(type: 'string', pattern: '^\d{2}$', example: '11'),
             ),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'List of regencies'),
-            new OA\Response(response: 422, description: 'Validation error'),
-            new OA\Response(response: 503, description: 'Regions service unavailable'),
+            new OA\Response(
+                response: 200,
+                description: 'List of regencies and cities',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(
+                                properties: [
+                                    new OA\Property(property: 'code', type: 'string', example: '11.01'),
+                                    new OA\Property(property: 'name', type: 'string', example: 'Kabupaten Aceh Selatan'),
+                                    new OA\Property(property: 'province_code', type: 'string', example: '11'),
+                                ],
+                                type: 'object',
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 422,
+                description: 'Province code is not 2 characters (Laravel validation response)',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(property: 'message', type: 'string', example: 'The province code field must be 2 characters.'),
+                        new OA\Property(property: 'errors', type: 'object'),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 503,
+                description: 'Regions service unavailable',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'internal'),
+                                new OA\Property(property: 'message', type: 'string', example: 'layanan wilayah sedang tidak tersedia'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
         ],
     )]
     public function regencies(Request $request): JsonResponse
@@ -71,14 +139,78 @@ class RegionController extends Controller
                 description: 'Regency code in PP.KK format',
                 in: 'path',
                 required: true,
-                schema: new OA\Schema(type: 'string', example: '11.01'),
+                schema: new OA\Schema(type: 'string', pattern: '^\d{2}\.\d{2}$', example: '11.01'),
             ),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'List of districts'),
-            new OA\Response(response: 400, description: 'Invalid code format'),
-            new OA\Response(response: 404, description: 'Regency not found'),
-            new OA\Response(response: 503, description: 'Regions service unavailable'),
+            new OA\Response(
+                response: 200,
+                description: 'List of districts in the regency',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(
+                                properties: [
+                                    new OA\Property(property: 'code', type: 'string', example: '11.01.01'),
+                                    new OA\Property(property: 'name', type: 'string', example: 'Bakongan'),
+                                    new OA\Property(property: 'regency_code', type: 'string', example: '11.01'),
+                                ],
+                                type: 'object',
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'Regency code does not match PP.KK format',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'invalid_argument'),
+                                new OA\Property(property: 'message', type: 'string', example: 'input tidak valid'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 404,
+                description: 'Regency not found',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'not_found'),
+                                new OA\Property(property: 'message', type: 'string', example: 'data tidak ditemukan'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 503,
+                description: 'Regions service unavailable',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'internal'),
+                                new OA\Property(property: 'message', type: 'string', example: 'layanan wilayah sedang tidak tersedia'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
         ],
     )]
     public function districts(string $code): JsonResponse
@@ -103,17 +235,82 @@ class RegionController extends Controller
         parameters: [
             new OA\Parameter(
                 name: 'postalCode',
-                description: '5-digit postal code',
+                description: '5-digit postal code. One postal code can cover up to 9 districts.',
                 in: 'path',
                 required: true,
                 schema: new OA\Schema(type: 'string', pattern: '^\d{5}$', example: '10110'),
             ),
         ],
         responses: [
-            new OA\Response(response: 200, description: 'List of locations; one postal code can cover up to 9 districts'),
-            new OA\Response(response: 400, description: 'Postal code is not 5 digits'),
-            new OA\Response(response: 404, description: 'Postal code not found'),
-            new OA\Response(response: 503, description: 'Regions service unavailable'),
+            new OA\Response(
+                response: 200,
+                description: 'Every location (district) that uses this postal code',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'data',
+                            type: 'array',
+                            items: new OA\Items(
+                                properties: [
+                                    new OA\Property(property: 'postal_code', type: 'string', example: '10110'),
+                                    new OA\Property(property: 'province_code', type: 'string', example: '31'),
+                                    new OA\Property(property: 'regency_code', type: 'string', example: '31.71'),
+                                    new OA\Property(property: 'district_code', type: 'string', example: '31.71.01'),
+                                ],
+                                type: 'object',
+                            ),
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 400,
+                description: 'Postal code is not 5 digits',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'invalid_argument'),
+                                new OA\Property(property: 'message', type: 'string', example: 'input tidak valid'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 404,
+                description: 'Postal code not found',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'not_found'),
+                                new OA\Property(property: 'message', type: 'string', example: 'data tidak ditemukan'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
+            new OA\Response(
+                response: 503,
+                description: 'Regions service unavailable',
+                content: new OA\JsonContent(
+                    properties: [
+                        new OA\Property(
+                            property: 'error',
+                            properties: [
+                                new OA\Property(property: 'code', type: 'string', example: 'internal'),
+                                new OA\Property(property: 'message', type: 'string', example: 'layanan wilayah sedang tidak tersedia'),
+                            ],
+                            type: 'object',
+                        ),
+                    ],
+                ),
+            ),
         ],
     )]
     public function postalCode(string $postalCode): JsonResponse

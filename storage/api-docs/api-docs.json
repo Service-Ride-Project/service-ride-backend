@@ -110,7 +110,17 @@
                                         "data": {
                                             "type": "array",
                                             "items": {
-                                                "type": "object"
+                                                "type": "object",
+                                                "properties": {
+                                                    "code": {
+                                                        "type": "string",
+                                                        "example": "11"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Aceh"
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -119,7 +129,29 @@
                         }
                     },
                     "503": {
-                        "description": "Regions service unavailable"
+                        "description": "Regions service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "internal"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "layanan wilayah sedang tidak tersedia"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -139,19 +171,87 @@
                         "required": false,
                         "schema": {
                             "type": "string",
+                            "pattern": "^\\d{2}$",
                             "example": "11"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "List of regencies"
+                        "description": "List of regencies and cities",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "code": {
+                                                        "type": "string",
+                                                        "example": "11.01"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Kabupaten Aceh Selatan"
+                                                    },
+                                                    "province_code": {
+                                                        "type": "string",
+                                                        "example": "11"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "422": {
-                        "description": "Validation error"
+                        "description": "Province code is not 2 characters (Laravel validation response)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The province code field must be 2 characters."
+                                        },
+                                        "errors": {
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "Regions service unavailable"
+                        "description": "Regions service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "internal"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "layanan wilayah sedang tidak tersedia"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -171,22 +271,118 @@
                         "required": true,
                         "schema": {
                             "type": "string",
+                            "pattern": "^\\d{2}\\.\\d{2}$",
                             "example": "11.01"
                         }
                     }
                 ],
                 "responses": {
                     "200": {
-                        "description": "List of districts"
+                        "description": "List of districts in the regency",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "code": {
+                                                        "type": "string",
+                                                        "example": "11.01.01"
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Bakongan"
+                                                    },
+                                                    "regency_code": {
+                                                        "type": "string",
+                                                        "example": "11.01"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "400": {
-                        "description": "Invalid code format"
+                        "description": "Regency code does not match PP.KK format",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "invalid_argument"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "input tidak valid"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "Regency not found"
+                        "description": "Regency not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "not_found"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "data tidak ditemukan"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "Regions service unavailable"
+                        "description": "Regions service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "internal"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "layanan wilayah sedang tidak tersedia"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -202,7 +398,7 @@
                     {
                         "name": "postalCode",
                         "in": "path",
-                        "description": "5-digit postal code",
+                        "description": "5-digit postal code. One postal code can cover up to 9 districts.",
                         "required": true,
                         "schema": {
                             "type": "string",
@@ -213,16 +409,115 @@
                 ],
                 "responses": {
                     "200": {
-                        "description": "List of locations; one postal code can cover up to 9 districts"
+                        "description": "Every location (district) that uses this postal code",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "postal_code": {
+                                                        "type": "string",
+                                                        "example": "10110"
+                                                    },
+                                                    "province_code": {
+                                                        "type": "string",
+                                                        "example": "31"
+                                                    },
+                                                    "regency_code": {
+                                                        "type": "string",
+                                                        "example": "31.71"
+                                                    },
+                                                    "district_code": {
+                                                        "type": "string",
+                                                        "example": "31.71.01"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "400": {
-                        "description": "Postal code is not 5 digits"
+                        "description": "Postal code is not 5 digits",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "invalid_argument"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "input tidak valid"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "404": {
-                        "description": "Postal code not found"
+                        "description": "Postal code not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "not_found"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "data tidak ditemukan"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     },
                     "503": {
-                        "description": "Regions service unavailable"
+                        "description": "Regions service unavailable",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "error": {
+                                            "type": "object",
+                                            "properties": {
+                                                "code": {
+                                                    "type": "string",
+                                                    "example": "internal"
+                                                },
+                                                "message": {
+                                                    "type": "string",
+                                                    "example": "layanan wilayah sedang tidak tersedia"
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
