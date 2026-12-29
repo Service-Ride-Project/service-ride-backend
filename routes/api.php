@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\WalletTransactionController as AdminWalletTransac
 use App\Http\Controllers\Admin\WithdrawalBankController as AdminWithdrawalBankController;
 use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\DemoRoleController;
 use App\Http\Controllers\BusinessApplicationController;
 use App\Http\Controllers\PaymentMethodCategoryController;
 use App\Http\Controllers\PaymentMethodController;
@@ -30,6 +31,8 @@ Route::get('/health', fn () => response()->json([
     'status' => 'ok',
     'timestamp' => now()->toIso8601String(),
 ]));
+
+Route::middleware('auth:sanctum')->patch('/demo/role', [DemoRoleController::class, 'update']);
 
 Route::prefix('regions')->group(function () {
     Route::get('/provinces', [RegionController::class, 'provinces']);
