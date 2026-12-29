@@ -17,8 +17,4 @@ enum WalletTransactionType: int
      */
     case Withdrawal = 2;
 
-    /**
-     * Balance spent on a transaction inside the application.
-     */
-    case Expense = 3;
 }

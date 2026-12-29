@@ -3,7 +3,6 @@
 return [
     'topup_created' => 'Top up request created successfully.',
     'withdrawal_created' => 'Withdrawal request created successfully.',
-    'expense_created' => 'Expense recorded successfully.',
     'account_created' => 'Withdrawal account added successfully.',
     'account_updated' => 'Withdrawal account updated successfully.',
     'account_deleted' => 'Withdrawal account deleted successfully.',

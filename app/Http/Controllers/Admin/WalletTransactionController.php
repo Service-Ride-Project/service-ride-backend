@@ -25,7 +25,7 @@ class WalletTransactionController extends Controller
         security: [['sanctum' => []]],
         tags: ['Admin - Wallet Transactions'],
         parameters: [
-            new OA\Parameter(name: 'type', description: 'Filter by transaction type', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['topup', 'withdrawal', 'expense'])),
+            new OA\Parameter(name: 'type', description: 'Filter by transaction type', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['topup', 'withdrawal'])),
             new OA\Parameter(name: 'status', description: 'Filter by status', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['pending', 'completed', 'failed', 'cancelled'])),
             new OA\Parameter(name: 'overdue', description: 'Only pending withdrawals past their due date', in: 'query', required: false, schema: new OA\Schema(type: 'boolean')),
             new OA\Parameter(name: 'page', description: 'Page number', in: 'query', required: false, schema: new OA\Schema(type: 'integer', minimum: 1, example: 1)),
@@ -42,7 +42,7 @@ class WalletTransactionController extends Controller
                             items: new OA\Items(
                                 properties: [
                                     new OA\Property(property: 'id', type: 'integer', example: 15),
-                                    new OA\Property(property: 'type', type: 'string', example: 'withdrawal', enum: ['topup', 'withdrawal', 'expense']),
+                                    new OA\Property(property: 'type', type: 'string', example: 'withdrawal', enum: ['topup', 'withdrawal']),
                                     new OA\Property(property: 'status', type: 'string', example: 'pending', enum: ['pending', 'completed', 'failed', 'cancelled']),
                                     new OA\Property(property: 'amount', type: 'integer', example: 50000),
                                     new OA\Property(property: 'fee', type: 'integer', example: 6500),

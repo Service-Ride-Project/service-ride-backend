@@ -3,7 +3,6 @@
 return [
     'topup_created' => '充值申请创建成功。',
     'withdrawal_created' => '提现申请创建成功。',
-    'expense_created' => '支出记录成功。',
     'account_created' => '提现账户添加成功。',
     'account_updated' => '提现账户更新成功。',
     'account_deleted' => '提现账户删除成功。',

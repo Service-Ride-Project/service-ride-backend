@@ -75,6 +75,7 @@ class WalletService
                     'admin_fee_type' => $method->admin_fee_type->value,
                     'admin_fee' => $method->admin_fee,
                     'instructions' => $method->instructions,
+                    'presentation' => $method->presentation,
                 ],
                 'amount' => $amount,
                 'fee' => $this->adminFee($method, $amount),
@@ -137,29 +138,6 @@ class WalletService
                 'amount' => $amount,
                 'fee' => $bank->fee,
                 'due_at' => now()->addDays(self::PROCESSING_DAYS),
-            ]);
-
-            $this->recordSnapshot($transaction);
-
-            return $transaction;
-        });
-    }
-
-    public function expense(Wallet $wallet, int $amount, ?string $description): WalletTransaction
-    {
-        return DB::transaction(function () use ($wallet, $amount, $description) {
-            $locked = $this->lockWallet($wallet->id);
-
-            $this->ensureBalance($locked, $amount);
-
-            $locked->decrement('balance', $amount);
-
-            $transaction = $locked->transactions()->create([
-                'type' => WalletTransactionType::Expense,
-                'status' => WalletTransactionStatus::Completed,
-                'amount' => $amount,
-                'fee' => 0,
-                'description' => $description,
             ]);
 
             $this->recordSnapshot($transaction);

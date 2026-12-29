@@ -3,7 +3,6 @@
 return [
     'topup_created' => 'Permintaan isi saldo berhasil dibuat.',
     'withdrawal_created' => 'Permintaan penarikan saldo berhasil dibuat.',
-    'expense_created' => 'Pengeluaran saldo berhasil dicatat.',
     'account_created' => 'Rekening penarikan berhasil ditambahkan.',
     'account_updated' => 'Rekening penarikan berhasil diperbarui.',
     'account_deleted' => 'Rekening penarikan berhasil dihapus.',

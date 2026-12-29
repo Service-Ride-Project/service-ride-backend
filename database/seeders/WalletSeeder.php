@@ -130,14 +130,12 @@ class WalletSeeder extends Seeder
         // Personal wallet of the user: completed, pending, rejected, failed and cancelled transactions.
         $userWallet = $this->wallets->individualWallet($user);
         $this->approvedTopup($userWallet, $bca, 500000);
-        $this->wallets->expense($userWallet, 75000, 'Fuel');
         $this->wallets->withdraw($userWallet, $userAccount, 100000);
         $this->wallets->topup($userWallet, $mandiri, 200000, UploadedFile::fake()->image('transfer.jpg'), 'Transferred this morning');
         $this->wallets->topup($userWallet, $bcaVa, 150000, null, null);
         $this->rejectedTopup($userWallet, $bca, 300000, 'Transfer not found in the bank statement');
         $failedWithdrawal = $this->wallets->withdraw($userWallet, $userAccount, 50000);
         $this->wallets->review($failedWithdrawal, 'fail', 'The bank rejected the account');
-        $this->wallets->expense($userWallet, 30000, 'Service parts');
         $this->wallets->cancel($this->wallets->topup($userWallet, $bca, 100000, null, null));
 
         // Personal wallet of the owner: an overdue withdrawal and a completed one.
@@ -148,11 +146,9 @@ class WalletSeeder extends Seeder
         $completedWithdrawal = $this->wallets->withdraw($ownerWallet, $ownerAccount, 150000);
         $this->wallets->review($completedWithdrawal, 'approve', 'Transferred to Mandiri');
 
-        // Business wallet: expenses, a pending top up and a completed withdrawal.
+        // Business wallet: a completed top up, a pending top up and a completed withdrawal.
         $businessWallet = $this->wallets->businessWallet($business);
         $this->approvedTopup($businessWallet, $mandiri, 2000000);
-        $this->wallets->expense($businessWallet, 150000, 'Spare parts');
-        $this->wallets->expense($businessWallet, 80000, 'Workshop tools');
         $this->wallets->topup($businessWallet, $bca, 500000, null, null);
         $businessWithdrawal = $this->wallets->withdraw($businessWallet, $ownerAccount, 300000);
         $this->wallets->review($businessWithdrawal, 'approve', 'Transferred to Mandiri');
@@ -160,7 +156,6 @@ class WalletSeeder extends Seeder
         // Wallet of a business staff member, to show a wallet that only has a few transactions.
         $mechanicWallet = $this->wallets->individualWallet($mechanic);
         $this->approvedTopup($mechanicWallet, $bca, 100000);
-        $this->wallets->expense($mechanicWallet, 25000, 'Mechanic tools');
     }
 
     private function approvedTopup(Wallet $wallet, PaymentMethod $method, int $amount): void

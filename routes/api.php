@@ -74,7 +74,6 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/wallets/{wallet}/transactions/{transaction}/cancel', [WalletController::class, 'cancel']);
     Route::post('/wallets/{wallet}/topups', [WalletController::class, 'topup']);
     Route::post('/wallets/{wallet}/withdrawals', [WalletController::class, 'withdraw']);
-    Route::post('/wallets/{wallet}/expenses', [WalletController::class, 'expense']);
 
     Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
     Route::get('/payment-method-categories', [PaymentMethodCategoryController::class, 'index']);

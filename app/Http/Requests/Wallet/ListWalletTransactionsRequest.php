@@ -18,7 +18,7 @@ class ListWalletTransactionsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type' => ['nullable', Rule::in(['topup', 'withdrawal', 'expense'])],
+            'type' => ['nullable', Rule::in(['topup', 'withdrawal'])],
             'status' => ['nullable', Rule::in(['pending', 'completed', 'failed', 'cancelled'])],
             'overdue' => ['nullable', 'boolean'],
         ];

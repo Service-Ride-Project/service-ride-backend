@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
-use App\Http\Requests\Wallet\StoreExpenseRequest;
 use App\Http\Requests\Wallet\StoreProofRequest;
 use App\Http\Requests\Wallet\StoreTopupRequest;
 use App\Http\Requests\Wallet\StoreWithdrawalRequest;
@@ -114,7 +113,7 @@ class WalletController extends Controller
         tags: ['Wallets'],
         parameters: [
             new OA\Parameter(name: 'wallet', description: 'Wallet ID', in: 'path', required: true, schema: new OA\Schema(type: 'integer', example: 3)),
-            new OA\Parameter(name: 'type', description: 'Filter by transaction type', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['topup', 'withdrawal', 'expense'])),
+            new OA\Parameter(name: 'type', description: 'Filter by transaction type', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['topup', 'withdrawal'])),
             new OA\Parameter(name: 'status', description: 'Filter by status', in: 'query', required: false, schema: new OA\Schema(type: 'string', enum: ['pending', 'completed', 'failed', 'cancelled'])),
             new OA\Parameter(name: 'overdue', description: 'Only pending withdrawals past their due date', in: 'query', required: false, schema: new OA\Schema(type: 'boolean')),
             new OA\Parameter(name: 'page', description: 'Page number', in: 'query', required: false, schema: new OA\Schema(type: 'integer', minimum: 1, example: 1)),
@@ -132,7 +131,7 @@ class WalletController extends Controller
                                 properties: [
                                     new OA\Property(property: 'id', type: 'integer', example: 15),
                                     new OA\Property(property: 'wallet_id', type: 'integer', example: 3),
-                                    new OA\Property(property: 'type', type: 'string', example: 'topup', enum: ['topup', 'withdrawal', 'expense']),
+                                    new OA\Property(property: 'type', type: 'string', example: 'topup', enum: ['topup', 'withdrawal']),
                                     new OA\Property(property: 'status', type: 'string', example: 'pending', enum: ['pending', 'completed', 'failed', 'cancelled']),
                                     new OA\Property(property: 'amount', type: 'integer', example: 100000, description: 'Amount in rupiah'),
                                     new OA\Property(property: 'fee', type: 'integer', example: 2000),
@@ -196,7 +195,7 @@ class WalletController extends Controller
                             properties: [
                                 new OA\Property(property: 'id', type: 'integer', example: 15),
                                 new OA\Property(property: 'wallet_id', type: 'integer', example: 3),
-                                new OA\Property(property: 'type', type: 'string', example: 'topup', enum: ['topup', 'withdrawal', 'expense']),
+                                new OA\Property(property: 'type', type: 'string', example: 'topup', enum: ['topup', 'withdrawal']),
                                 new OA\Property(property: 'status', type: 'string', example: 'completed', enum: ['pending', 'completed', 'failed', 'cancelled']),
                                 new OA\Property(property: 'amount', type: 'integer', example: 100000),
                                 new OA\Property(property: 'fee', type: 'integer', example: 2000),
@@ -471,64 +470,6 @@ class WalletController extends Controller
         );
 
         return $this->created($transaction, 'wallet.withdrawal_created');
-    }
-
-    #[OA\Post(
-        path: '/api/wallets/{wallet}/expenses',
-        description: 'Spends balance from the wallet on a transaction inside the application. It is completed immediately and has no fee.',
-        summary: 'Record an expense from the wallet',
-        security: [['sanctum' => []]],
-        requestBody: new OA\RequestBody(
-            required: true,
-            content: new OA\JsonContent(
-                required: ['amount'],
-                properties: [
-                    new OA\Property(property: 'amount', type: 'integer', example: 30000, minimum: 1, description: 'Amount in rupiah'),
-                    new OA\Property(property: 'description', type: 'string', example: 'Spare parts', nullable: true, maxLength: 255),
-                ],
-                type: 'object',
-            ),
-        ),
-        tags: ['Wallets'],
-        parameters: [
-            new OA\Parameter(name: 'wallet', description: 'Wallet ID', in: 'path', required: true, schema: new OA\Schema(type: 'integer', example: 3)),
-        ],
-        responses: [
-            new OA\Response(
-                response: 201,
-                description: 'Expense recorded',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'data', type: 'object', description: 'Transaction with status completed'),
-                        new OA\Property(property: 'message', type: 'string', example: 'Expense recorded successfully.'),
-                    ],
-                ),
-            ),
-            new OA\Response(response: 401, description: 'Unauthenticated', content: new OA\JsonContent(properties: [new OA\Property(property: 'message', type: 'string', example: 'Unauthenticated.')])),
-            new OA\Response(response: 403, description: 'The wallet belongs to someone else', content: new OA\JsonContent(properties: [new OA\Property(property: 'message', type: 'string', example: 'This action is unauthorized.')])),
-            new OA\Response(
-                response: 422,
-                description: 'Validation error or insufficient balance',
-                content: new OA\JsonContent(
-                    properties: [
-                        new OA\Property(property: 'message', type: 'string', example: 'The wallet balance is not enough for this amount.'),
-                        new OA\Property(property: 'errors', type: 'object', example: ['amount' => ['The wallet balance is not enough for this amount.']]),
-                    ],
-                ),
-            ),
-        ],
-    )]
-    public function expense(StoreExpenseRequest $request, Wallet $wallet): JsonResponse
-    {
-        $data = $request->validated();
-
-        $transaction = $this->wallets->expense(
-            $wallet,
-            (int) $data['amount'],
-            $data['description'] ?? null,
-        );
-
-        return $this->created($transaction, 'wallet.expense_created');
     }
 
     private function ensureInWallet(Wallet $wallet, WalletTransaction $transaction): void

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use InvalidArgumentException;
 
 /**
- * A single entry in a wallet's history: a top up, a withdrawal or an expense.
+ * A single entry in a wallet's history: a top up or a withdrawal.
  *
  * A top up requires a payment method and its snapshot. A proof of payment is optional and, once uploaded, needs a review status.
  *

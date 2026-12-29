@@ -3,7 +3,7 @@
 namespace App\Enums;
 
 /**
- * Statuses shared by top ups, withdrawals and expenses in the wallet history. Stored as an integer in the database.
+ * Statuses shared by top ups and withdrawals in the wallet history. Stored as an integer in the database.
  */
 enum WalletTransactionStatus: int
 {
