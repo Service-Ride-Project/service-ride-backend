@@ -32,6 +32,17 @@ class PaymentMethodController extends Controller
                                     new OA\Property(property: 'account_number', type: 'string', example: '1234567890'),
                                     new OA\Property(property: 'admin_fee_type', type: 'string', example: 'percentage', enum: ['percentage', 'nominal']),
                                     new OA\Property(property: 'admin_fee', type: 'integer', example: 2, description: 'Percentage from 0 to 100, or rupiah when nominal'),
+                                    new OA\Property(
+                                        property: 'category',
+                                        description: 'Category of the payment method. Null when the method has no category.',
+                                        properties: [
+                                            new OA\Property(property: 'id', type: 'integer', example: 1),
+                                            new OA\Property(property: 'name', type: 'string', example: 'Virtual Account'),
+                                        ],
+                                        type: 'object',
+                                        nullable: true,
+                                    ),
+                                    new OA\Property(property: 'instructions', type: 'string', example: '<ol><li>Open the BCA mobile app.</li></ol>', nullable: true, description: 'HTML steps for paying with this method'),
                                     new OA\Property(property: 'is_active', type: 'boolean', example: true),
                                 ],
                                 type: 'object',
@@ -46,7 +57,7 @@ class PaymentMethodController extends Controller
     public function index(): AnonymousResourceCollection
     {
         return PaymentMethodResource::collection(
-            PaymentMethod::where('is_active', true)->orderBy('name')->get()
+            PaymentMethod::with('category')->where('is_active', true)->orderBy('name')->get()
         );
     }
 }

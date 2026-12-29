@@ -41,6 +41,17 @@ class PaymentMethodController extends Controller
                                     new OA\Property(property: 'account_number', type: 'string', example: '1234567890'),
                                     new OA\Property(property: 'admin_fee_type', type: 'string', example: 'percentage', enum: ['percentage', 'nominal']),
                                     new OA\Property(property: 'admin_fee', type: 'integer', example: 2),
+                                    new OA\Property(
+                                        property: 'category',
+                                        description: 'Category of the payment method. Null when the method has no category.',
+                                        properties: [
+                                            new OA\Property(property: 'id', type: 'integer', example: 1),
+                                            new OA\Property(property: 'name', type: 'string', example: 'Transfer Bank'),
+                                        ],
+                                        type: 'object',
+                                        nullable: true,
+                                    ),
+                                    new OA\Property(property: 'instructions', type: 'string', example: '<ol><li>Open the BCA mobile app.</li></ol>', nullable: true, description: 'HTML steps for paying with this method'),
                                     new OA\Property(property: 'is_active', type: 'boolean', example: true),
                                 ],
                                 type: 'object',
@@ -55,7 +66,7 @@ class PaymentMethodController extends Controller
     )]
     public function index(): AnonymousResourceCollection
     {
-        return PaymentMethodResource::collection(PaymentMethod::orderBy('name')->get());
+        return PaymentMethodResource::collection(PaymentMethod::with('category')->orderBy('name')->get());
     }
 
     #[OA\Post(
@@ -66,13 +77,15 @@ class PaymentMethodController extends Controller
         requestBody: new OA\RequestBody(
             required: true,
             content: new OA\JsonContent(
-                required: ['name', 'account_name', 'account_number', 'admin_fee_type', 'admin_fee'],
+                required: ['payment_method_category_id', 'name', 'account_name', 'account_number', 'admin_fee_type', 'admin_fee'],
                 properties: [
+                    new OA\Property(property: 'payment_method_category_id', type: 'integer', example: 1, description: 'Category ID from GET /api/admin/payment-method-categories'),
                     new OA\Property(property: 'name', type: 'string', example: 'BCA', maxLength: 255),
                     new OA\Property(property: 'account_name', type: 'string', example: 'PT Service Ride', maxLength: 255),
                     new OA\Property(property: 'account_number', type: 'string', example: '1234567890', maxLength: 50),
                     new OA\Property(property: 'admin_fee_type', type: 'string', example: 'percentage', enum: ['percentage', 'nominal']),
                     new OA\Property(property: 'admin_fee', type: 'integer', example: 2, minimum: 0, description: 'Percentage from 0 to 100, or rupiah'),
+                    new OA\Property(property: 'instructions', type: 'string', example: '<ol><li>Open the BCA mobile app.</li></ol>', nullable: true, maxLength: 20000, description: 'HTML steps for paying with this method'),
                     new OA\Property(property: 'is_active', type: 'boolean', example: true, nullable: true, description: 'Defaults to true'),
                 ],
                 type: 'object',
@@ -110,7 +123,7 @@ class PaymentMethodController extends Controller
         $data['admin_fee_type'] = $this->wallets->enumCase(AdminFeeType::class, $data['admin_fee_type']);
         $data['is_active'] = $data['is_active'] ?? true;
 
-        $method = PaymentMethod::create($data);
+        $method = PaymentMethod::create($data)->load('category');
 
         return PaymentMethodResource::make($method)
             ->additional(['message' => __('wallet.payment_method_created')])
@@ -132,6 +145,8 @@ class PaymentMethodController extends Controller
                     new OA\Property(property: 'account_number', type: 'string', example: '1234567890', maxLength: 50),
                     new OA\Property(property: 'admin_fee_type', type: 'string', example: 'nominal', enum: ['percentage', 'nominal']),
                     new OA\Property(property: 'admin_fee', type: 'integer', example: 2500, minimum: 0),
+                    new OA\Property(property: 'payment_method_category_id', type: 'integer', example: 2, description: 'Category ID from GET /api/admin/payment-method-categories'),
+                    new OA\Property(property: 'instructions', type: 'string', example: '<ol><li>Open the BCA mobile app.</li></ol>', nullable: true, maxLength: 20000, description: 'HTML steps for paying. Send null to remove them.'),
                     new OA\Property(property: 'is_active', type: 'boolean', example: false),
                 ],
                 type: 'object',
@@ -177,7 +192,7 @@ class PaymentMethodController extends Controller
 
         $paymentMethod->update($data);
 
-        return PaymentMethodResource::make($paymentMethod)
+        return PaymentMethodResource::make($paymentMethod->load('category'))
             ->additional(['message' => __('wallet.payment_method_updated')])
             ->response();
     }

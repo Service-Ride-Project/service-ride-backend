@@ -20,6 +20,8 @@ return [
     'percentage_fee_limit' => 'Biaya admin persentase tidak boleh lebih dari 100.',
     'payment_method_created' => 'Metode pembayaran berhasil dibuat.',
     'payment_method_updated' => 'Metode pembayaran berhasil diperbarui.',
+    'payment_method_category_created' => 'Kategori metode pembayaran berhasil dibuat.',
+    'payment_method_category_updated' => 'Kategori metode pembayaran berhasil diperbarui.',
     'bank_created' => 'Bank penarikan berhasil dibuat.',
     'bank_updated' => 'Bank penarikan berhasil diperbarui.',
     'bank_deleted' => 'Bank penarikan berhasil dihapus.',

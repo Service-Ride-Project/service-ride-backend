@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Str;
@@ -21,6 +22,10 @@ class WalletTransactionResource extends JsonResource
             'total' => $this->amount + $this->fee,
             'description' => $this->description,
             'payment_method' => $this->snapshot_payment_method,
+            'payment_instructions' => $this->type === WalletTransactionType::Topup
+                && $this->status === WalletTransactionStatus::Pending
+                    ? ($this->snapshot_payment_method['instructions'] ?? null)
+                    : null,
             'user_withdrawal_id' => $this->user_withdrawal_id,
             'due_at' => $this->due_at,
             'overdue' => $this->due_at !== null

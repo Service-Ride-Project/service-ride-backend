@@ -16,11 +16,13 @@ class UpdatePaymentMethodRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'payment_method_category_id' => ['sometimes', 'required', 'integer', 'exists:payment_method_categories,id'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'account_name' => ['sometimes', 'required', 'string', 'max:255'],
             'account_number' => ['sometimes', 'required', 'string', 'max:50'],
             'admin_fee_type' => ['sometimes', 'required', 'in:percentage,nominal'],
             'admin_fee' => ['sometimes', 'required', 'integer', 'min:0', 'max:2147483647'],
+            'instructions' => ['sometimes', 'nullable', 'string', 'max:20000'],
             'is_active' => ['sometimes', 'boolean'],
         ];
     }

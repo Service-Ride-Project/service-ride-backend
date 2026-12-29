@@ -1,9 +1,11 @@
 <?php
 
+use App\Http\Controllers\Admin\PaymentMethodCategoryController as AdminPaymentMethodCategoryController;
 use App\Http\Controllers\Admin\PaymentMethodController as AdminPaymentMethodController;
 use App\Http\Controllers\Admin\WalletTransactionController as AdminWalletTransactionController;
 use App\Http\Controllers\Admin\WithdrawalBankController as AdminWithdrawalBankController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\PaymentMethodCategoryController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\RegionController;
 use App\Http\Controllers\WalletController;
@@ -37,6 +39,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/wallets/{wallet}/expenses', [WalletController::class, 'expense']);
 
     Route::get('/payment-methods', [PaymentMethodController::class, 'index']);
+    Route::get('/payment-method-categories', [PaymentMethodCategoryController::class, 'index']);
     Route::get('/withdrawal-banks', [WithdrawalBankController::class, 'index']);
 
     Route::get('/withdrawal-accounts', [WithdrawalAccountController::class, 'index']);
@@ -52,6 +55,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/payment-methods', [AdminPaymentMethodController::class, 'index']);
         Route::post('/payment-methods', [AdminPaymentMethodController::class, 'store']);
         Route::patch('/payment-methods/{paymentMethod}', [AdminPaymentMethodController::class, 'update']);
+
+        Route::get('/payment-method-categories', [AdminPaymentMethodCategoryController::class, 'index']);
+        Route::post('/payment-method-categories', [AdminPaymentMethodCategoryController::class, 'store']);
+        Route::patch('/payment-method-categories/{category}', [AdminPaymentMethodCategoryController::class, 'update']);
 
         Route::post('/withdrawal-banks', [AdminWithdrawalBankController::class, 'store']);
         Route::post('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'update']);

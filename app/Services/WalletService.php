@@ -69,10 +69,12 @@ class WalletService
                 'payment_method_id' => $method->id,
                 'snapshot_payment_method' => [
                     'name' => $method->name,
+                    'category' => $method->category?->name,
                     'account_name' => $method->account_name,
                     'account_number' => $method->account_number,
                     'admin_fee_type' => $method->admin_fee_type->value,
                     'admin_fee' => $method->admin_fee,
+                    'instructions' => $method->instructions,
                 ],
                 'amount' => $amount,
                 'fee' => $this->adminFee($method, $amount),

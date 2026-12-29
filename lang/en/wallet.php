@@ -20,6 +20,8 @@ return [
     'percentage_fee_limit' => 'A percentage admin fee cannot be more than 100.',
     'payment_method_created' => 'Payment method created successfully.',
     'payment_method_updated' => 'Payment method updated successfully.',
+    'payment_method_category_created' => 'Payment method category created successfully.',
+    'payment_method_category_updated' => 'Payment method category updated successfully.',
     'bank_created' => 'Withdrawal bank created successfully.',
     'bank_updated' => 'Withdrawal bank updated successfully.',
     'bank_deleted' => 'Withdrawal bank deleted successfully.',

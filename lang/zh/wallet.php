@@ -20,6 +20,8 @@ return [
     'percentage_fee_limit' => '百分比管理费不能超过 100。',
     'payment_method_created' => '支付方式创建成功。',
     'payment_method_updated' => '支付方式更新成功。',
+    'payment_method_category_created' => '支付方式分类创建成功。',
+    'payment_method_category_updated' => '支付方式分类更新成功。',
     'bank_created' => '提现银行创建成功。',
     'bank_updated' => '提现银行更新成功。',
     'bank_deleted' => '提现银行删除成功。',

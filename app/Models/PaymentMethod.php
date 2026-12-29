@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AdminFeeType;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use InvalidArgumentException;
 
@@ -30,6 +31,11 @@ class PaymentMethod extends Model
                 throw new InvalidArgumentException('A percentage admin fee cannot be more than 100.');
             }
         });
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(PaymentMethodCategory::class, 'payment_method_category_id');
     }
 
     /**

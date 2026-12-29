@@ -13,10 +13,15 @@ class PaymentMethodResource extends JsonResource
         return [
             'id' => $this->id,
             'name' => $this->name,
+            'category' => $this->whenLoaded('category', fn () => $this->category === null ? null : [
+                'id' => $this->category->id,
+                'name' => $this->category->name,
+            ]),
             'account_name' => $this->account_name,
             'account_number' => $this->account_number,
             'admin_fee_type' => Str::snake($this->admin_fee_type->name),
             'admin_fee' => $this->admin_fee,
+            'instructions' => $this->instructions,
             'is_active' => $this->is_active,
         ];
     }
