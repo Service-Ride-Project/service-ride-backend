@@ -5,6 +5,332 @@
         "version": "1.0.0"
     },
     "paths": {
+        "/api/admin/payment-method-categories": {
+            "get": {
+                "tags": [
+                    "Admin - Payment Method Categories"
+                ],
+                "summary": "List payment method categories (admin)",
+                "description": "All payment method categories, including those without active methods.",
+                "operationId": "7af67ad8f9eb35290bd927cdfbea03fb",
+                "responses": {
+                    "200": {
+                        "description": "Categories by name",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 1
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Virtual Account"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthenticated."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Only admins can perform this action."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            },
+            "post": {
+                "tags": [
+                    "Admin - Payment Method Categories"
+                ],
+                "summary": "Create a payment method category (admin)",
+                "operationId": "930e128218c92a1f56b14221cca215e0",
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Must be unique",
+                                        "maxLength": 100,
+                                        "example": "E-Wallet"
+                                    }
+                                },
+                                "required": [
+                                    "name"
+                                ]
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "description": "Category created",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "description": "The category, same shape as in the list"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Payment method category created successfully."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthenticated."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Only admins can perform this action."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or the name is already taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The name has already been taken."
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "example": {
+                                                "name": [
+                                                    "The name has already been taken."
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
+        "/api/admin/payment-method-categories/{category}": {
+            "patch": {
+                "tags": [
+                    "Admin - Payment Method Categories"
+                ],
+                "summary": "Rename a payment method category (admin)",
+                "operationId": "a8612614700d35abbb8d6ed58833270a",
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "path",
+                        "description": "Payment method category ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer",
+                            "example": 1
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object",
+                                "properties": {
+                                    "name": {
+                                        "type": "string",
+                                        "description": "Must be unique",
+                                        "maxLength": 100,
+                                        "example": "E-Wallet & QRIS"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "description": "Category updated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "object",
+                                            "description": "The updated category"
+                                        },
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Payment method category updated successfully."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthenticated."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "Not an admin",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Only admins can perform this action."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "description": "Category not found",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "No query results for model."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "Validation error, or the name is already taken",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "The name has already been taken."
+                                        },
+                                        "errors": {
+                                            "type": "object",
+                                            "example": {
+                                                "name": [
+                                                    "The name has already been taken."
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/admin/payment-methods": {
             "get": {
                 "tags": [
@@ -53,6 +379,31 @@
                                                     "admin_fee": {
                                                         "type": "integer",
                                                         "example": 2
+                                                    },
+                                                    "category": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "Category of the payment method. Null when the method has no category.",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "example": 1
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "example": "Transfer Bank"
+                                                            }
+                                                        }
+                                                    },
+                                                    "instructions": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "HTML steps for paying with this method",
+                                                        "example": "<ol><li>Open the BCA mobile app.</li></ol>"
                                                     },
                                                     "is_active": {
                                                         "type": "boolean",
@@ -118,6 +469,11 @@
                             "schema": {
                                 "type": "object",
                                 "properties": {
+                                    "payment_method_category_id": {
+                                        "type": "integer",
+                                        "description": "Category ID from GET /api/admin/payment-method-categories",
+                                        "example": 1
+                                    },
                                     "name": {
                                         "type": "string",
                                         "maxLength": 255,
@@ -147,6 +503,15 @@
                                         "minimum": 0,
                                         "example": 2
                                     },
+                                    "instructions": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "HTML steps for paying with this method",
+                                        "maxLength": 20000,
+                                        "example": "<ol><li>Open the BCA mobile app.</li></ol>"
+                                    },
                                     "is_active": {
                                         "type": [
                                             "boolean",
@@ -157,6 +522,7 @@
                                     }
                                 },
                                 "required": [
+                                    "payment_method_category_id",
                                     "name",
                                     "account_name",
                                     "account_number",
@@ -306,6 +672,20 @@
                                         "type": "integer",
                                         "minimum": 0,
                                         "example": 2500
+                                    },
+                                    "payment_method_category_id": {
+                                        "type": "integer",
+                                        "description": "Category ID from GET /api/admin/payment-method-categories",
+                                        "example": 2
+                                    },
+                                    "instructions": {
+                                        "type": [
+                                            "string",
+                                            "null"
+                                        ],
+                                        "description": "HTML steps for paying. Send null to remove them.",
+                                        "maxLength": 20000,
+                                        "example": "<ol><li>Open the BCA mobile app.</li></ol>"
                                     },
                                     "is_active": {
                                         "type": "boolean",
@@ -1622,6 +2002,115 @@
                 ]
             }
         },
+        "/api/payment-method-categories": {
+            "get": {
+                "tags": [
+                    "Payment Methods"
+                ],
+                "summary": "List payment method categories with their active methods",
+                "description": "Categories that have at least one active payment method, each with its active methods. Use the `instructions` of a method to show how to pay.",
+                "operationId": "13ec248fbee22c67bc695825c29e8843",
+                "responses": {
+                    "200": {
+                        "description": "Categories by name, each with its active payment methods by name",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "id": {
+                                                        "type": "integer",
+                                                        "example": 1
+                                                    },
+                                                    "name": {
+                                                        "type": "string",
+                                                        "example": "Virtual Account"
+                                                    },
+                                                    "payment_methods": {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "id": {
+                                                                    "type": "integer",
+                                                                    "example": 1
+                                                                },
+                                                                "name": {
+                                                                    "type": "string",
+                                                                    "example": "BCA Virtual Account"
+                                                                },
+                                                                "account_name": {
+                                                                    "type": "string",
+                                                                    "example": "PT Service Ride"
+                                                                },
+                                                                "account_number": {
+                                                                    "type": "string",
+                                                                    "example": "39012000000001"
+                                                                },
+                                                                "admin_fee_type": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "percentage",
+                                                                        "nominal"
+                                                                    ],
+                                                                    "example": "nominal"
+                                                                },
+                                                                "admin_fee": {
+                                                                    "type": "integer",
+                                                                    "example": 4000
+                                                                },
+                                                                "instructions": {
+                                                                    "type": [
+                                                                        "string",
+                                                                        "null"
+                                                                    ],
+                                                                    "description": "HTML steps for paying with this method",
+                                                                    "example": "<ol><li>Open the BCA mobile app.</li></ol>"
+                                                                },
+                                                                "is_active": {
+                                                                    "type": "boolean",
+                                                                    "example": true
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthenticated",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "message": {
+                                            "type": "string",
+                                            "example": "Unauthenticated."
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "sanctum": []
+                    }
+                ]
+            }
+        },
         "/api/payment-methods": {
             "get": {
                 "tags": [
@@ -1671,6 +2160,31 @@
                                                         "type": "integer",
                                                         "description": "Percentage from 0 to 100, or rupiah when nominal",
                                                         "example": 2
+                                                    },
+                                                    "category": {
+                                                        "type": [
+                                                            "object",
+                                                            "null"
+                                                        ],
+                                                        "description": "Category of the payment method. Null when the method has no category.",
+                                                        "properties": {
+                                                            "id": {
+                                                                "type": "integer",
+                                                                "example": 1
+                                                            },
+                                                            "name": {
+                                                                "type": "string",
+                                                                "example": "Virtual Account"
+                                                            }
+                                                        }
+                                                    },
+                                                    "instructions": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "HTML steps for paying with this method",
+                                                        "example": "<ol><li>Open the BCA mobile app.</li></ol>"
                                                     },
                                                     "is_active": {
                                                         "type": "boolean",
@@ -2453,6 +2967,14 @@
                                                         ],
                                                         "description": "Snapshot of the payment method, top ups only"
                                                     },
+                                                    "payment_instructions": {
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
+                                                        "description": "HTML steps to pay. Only set while a top up is pending.",
+                                                        "example": null
+                                                    },
                                                     "user_withdrawal_id": {
                                                         "type": [
                                                             "integer",
@@ -2670,6 +3192,14 @@
                                                         "object",
                                                         "null"
                                                     ]
+                                                },
+                                                "payment_instructions": {
+                                                    "type": [
+                                                        "string",
+                                                        "null"
+                                                    ],
+                                                    "description": "HTML steps to pay. Only set while the top up is pending.",
+                                                    "example": null
                                                 },
                                                 "user_withdrawal_id": {
                                                     "type": [
@@ -4016,6 +4546,10 @@
         }
     },
     "tags": [
+        {
+            "name": "Admin - Payment Method Categories",
+            "description": "Admin - Payment Method Categories"
+        },
         {
             "name": "Admin - Payment Methods",
             "description": "Admin - Payment Methods"
