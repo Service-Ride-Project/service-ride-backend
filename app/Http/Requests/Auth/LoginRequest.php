@@ -19,6 +19,8 @@ class LoginRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
             'password' => ['required', 'string'],
+            'code' => ['nullable', 'string', 'size:6'],
+            'recovery_code' => ['nullable', 'string', 'max:20'],
         ];
     }
 

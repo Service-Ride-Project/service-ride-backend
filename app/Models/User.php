@@ -24,7 +24,7 @@ class User extends Authenticatable
 
     protected $guarded = ['id', 'created_at', 'updated_at'];
 
-    protected $hidden = ['password', 'remember_token'];
+    protected $hidden = ['password', 'remember_token', 'two_factor_secret', 'two_factor_recovery_codes'];
 
     /**
      * Get the attributes that should be cast.
@@ -39,6 +39,9 @@ class User extends Authenticatable
             'gender' => Gender::class,
             'role' => Role::class,
             'password' => 'hashed',
+            'two_factor_secret' => 'encrypted',
+            'two_factor_recovery_codes' => 'encrypted',
+            'two_factor_confirmed_at' => 'datetime',
         ];
     }
 }
