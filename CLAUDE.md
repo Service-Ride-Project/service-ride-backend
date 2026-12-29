@@ -84,6 +84,15 @@ Before creating anything:
   - `@phpstan-type`, `@phpstan-import-type`: type aliases.
   - `@phpstan-ignore`: ignoring errors.
 
+## Scope and Working Style
+
+- Do only what the user asked. Do not add endpoints, routes, docs, tests, config, or dependencies on your own. Mention a useful extra in one line and wait for a yes.
+- When the user asks to remove or change one thing, touch only that thing. Removing one endpoint, field, or file does not mean removing the related ones. If it is unclear what to keep, ask one short question before changing anything.
+- Finish the main feature before polishing. Wording, formatting, and small visual details come after the core works, and only when the user asks or they are a defect in the requested work.
+- Do not redo finished work. Check the current state first, and change only the part that is wrong.
+- Undo only what the user asked to undo. For commits that are not pushed, prefer a new revert commit over rewriting history, unless the user approves a rewrite.
+- Before finishing a turn, say what changed and what was left alone.
+
 ## Commit Messages
 
 Use the format below, matching the existing history in this repo:
