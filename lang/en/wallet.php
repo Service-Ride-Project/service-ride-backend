@@ -1,0 +1,26 @@
+<?php
+
+return [
+    'topup_created' => 'Top up request created successfully.',
+    'withdrawal_created' => 'Withdrawal request created successfully.',
+    'expense_created' => 'Expense recorded successfully.',
+    'account_created' => 'Withdrawal account added successfully.',
+    'account_updated' => 'Withdrawal account updated successfully.',
+    'account_deleted' => 'Withdrawal account deleted successfully.',
+    'account_unavailable' => 'The withdrawal account is no longer available.',
+    'approved' => 'Transaction approved successfully.',
+    'rejected' => 'Transaction rejected successfully.',
+    'failed' => 'Transaction marked as failed.',
+    'cancelled' => 'Transaction cancelled successfully.',
+    'proof_uploaded' => 'Proof of payment uploaded successfully.',
+    'proof_not_allowed' => 'A proof of payment can only be uploaded for a pending top up.',
+    'insufficient_balance' => 'The wallet balance is not enough for this amount.',
+    'not_pending' => 'Only pending transactions can be changed.',
+    'admin_only' => 'Only admins can perform this action.',
+    'percentage_fee_limit' => 'A percentage admin fee cannot be more than 100.',
+    'payment_method_created' => 'Payment method created successfully.',
+    'payment_method_updated' => 'Payment method updated successfully.',
+    'bank_created' => 'Withdrawal bank created successfully.',
+    'bank_updated' => 'Withdrawal bank updated successfully.',
+    'bank_deleted' => 'Withdrawal bank deleted successfully.',
+];

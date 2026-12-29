@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  */
 class WalletTransactionSnapshot extends Model
 {
+    protected $guarded = ['id', 'created_at', 'updated_at'];
+
     /**
      * Get the wallet transaction this snapshot belongs to.
      *
