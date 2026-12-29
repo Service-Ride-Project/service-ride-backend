@@ -10,10 +10,11 @@ use App\Http\Controllers\WalletController;
 use App\Http\Controllers\WithdrawalAccountController;
 use App\Http\Controllers\WithdrawalBankController;
 use App\Http\Middleware\EnsureUserIsAdmin;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
+Route::post('/register', [AuthController::class, 'register']);
+Route::post('/forgot-password', [AuthController::class, 'forgotPassword']);
 
 Route::prefix('regions')->group(function () {
     Route::get('/provinces', [RegionController::class, 'provinces']);
@@ -22,9 +23,7 @@ Route::prefix('regions')->group(function () {
     Route::get('/postal-codes/{postalCode}', [RegionController::class, 'postalCode']);
 });
 
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+Route::get('/user', [AuthController::class, 'getUser'])->middleware('auth:sanctum');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/wallets', [WalletController::class, 'index']);
