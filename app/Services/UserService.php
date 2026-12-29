@@ -26,7 +26,8 @@ class UserService
     public function add(array $data): array
     {
         $data['password'] = Hash::make($data['password']);
-        $data['email_verified_at'] = app()->isLocal() ? now() : null;
+        // New accounts must verify their email, in every environment.
+        $data['email_verified_at'] = null;
 
         User::create($data);
 

@@ -28,6 +28,10 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    'frontend' => [
+        'url' => env('FRONTEND_URL', 'http://localhost:5173'),
+    ],
+
     'regions' => [
         'url' => env('REGIONS_API_URL', 'http://localhost:8080'),
         'timeout' => env('REGIONS_API_TIMEOUT', 3),
