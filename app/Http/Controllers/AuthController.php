@@ -5,10 +5,18 @@ namespace App\Http\Controllers;
 use App\Enums\Role;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
+use App\Jobs\SendForgotPasswordEmail;
+use App\Jobs\SendVerifyEmail;
 use App\Models\User;
+use App\Services\TwoFactorService;
 use App\Services\UserService;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rules\Password as PasswordRule;
 use OpenApi\Attributes as OA;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -78,10 +86,33 @@ class AuthController extends Controller
             ], Response::HTTP_UNAUTHORIZED);
         }
 
-        $token = $user->createToken(
+        if ($user->two_factor_confirmed_at !== null) {
+            $code = $credentials['code'] ?? null;
+            $recoveryCode = $credentials['recovery_code'] ?? null;
+
+            if (blank($code) && blank($recoveryCode)) {
+                return response()->json([
+                    'two_factor_required' => true,
+                    'message' => __('security.two_factor.required'),
+                ], Response::HTTP_ACCEPTED);
+            }
+
+            if (! app(TwoFactorService::class)->verifyLogin($user, $code, $recoveryCode)) {
+                return response()->json([
+                    'message' => __('security.two_factor.invalid_code'),
+                ], Response::HTTP_UNPROCESSABLE_ENTITY);
+            }
+        }
+
+        $newToken = $user->createToken(
             name: 'auth-token',
             expiresAt: now()->addDays(30),
-        )->plainTextToken;
+        );
+        $newToken->accessToken->forceFill([
+            'ip_address' => $request->ip(),
+            'user_agent' => Str::limit((string) $request->userAgent(), 255),
+        ])->save();
+        $token = $newToken->plainTextToken;
 
         return response()->json([
             'token' => $token,
@@ -144,13 +175,16 @@ class AuthController extends Controller
 
         $result = $users->add($data);
 
+        SendVerifyEmail::dispatch(User::where('email', $data['email'])->firstOrFail());
+
         return response()->json([
             'message' => $result['message'],
         ], Response::HTTP_CREATED);
     }
 
     /**
-     * Accept a password reset request. No email is sent yet; this always returns success.
+     * Accept a password reset request. When the account exists, a reset token is created
+     * and the reset email is queued. The response is the same either way, so it does not reveal accounts.
      *
      * @return JsonResponse 200 with a success message
      */
@@ -170,11 +204,100 @@ class AuthController extends Controller
             ),
         ],
     )]
-    public function forgotPassword(): JsonResponse
+    public function forgotPassword(Request $request): JsonResponse
     {
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $user = User::where('email', $data['email'])->first();
+
+        if ($user !== null) {
+            $token = Password::broker()->createToken($user);
+
+            SendForgotPasswordEmail::dispatch($user->email, $user->name, $token);
+        }
+
         return response()->json([
             'message' => __('passwords.sent'),
         ], Response::HTTP_OK);
+    }
+
+    /**
+     * Set a new password using the token from the reset email. All existing API tokens are revoked.
+     *
+     * @return JsonResponse 200 when the password is changed, 422 when the token or email is invalid
+     */
+    public function resetPassword(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'token' => ['required', 'string'],
+            'email' => ['required', 'email'],
+            'password' => ['required', 'confirmed', PasswordRule::defaults()],
+        ]);
+
+        $status = Password::reset(
+            $data,
+            function (User $user, string $password): void {
+                $user->forceFill(['password' => Hash::make($password)])->save();
+                $user->tokens()->delete();
+            },
+        );
+
+        if ($status !== Password::PASSWORD_RESET) {
+            return response()->json(['message' => __($status)], Response::HTTP_UNPROCESSABLE_ENTITY);
+        }
+
+        return response()->json(['message' => __($status)], Response::HTTP_OK);
+    }
+
+    /**
+     * Revoke the access token used for this request.
+     *
+     * @return JsonResponse 200 after the token is deleted
+     */
+    public function logout(Request $request): JsonResponse
+    {
+        $request->user()->currentAccessToken()->delete();
+
+        return response()->json(['message' => 'Logged out.'], Response::HTTP_OK);
+    }
+
+    /**
+     * Mark the user's email as verified. The link comes from the verification email and must be signed.
+     * On success the browser is sent to the frontend.
+     */
+    public function verifyEmail(int $id, string $hash): RedirectResponse
+    {
+        $user = User::findOrFail($id);
+
+        if (! hash_equals(sha1($user->getEmailForVerification()), $hash)) {
+            abort(Response::HTTP_FORBIDDEN);
+        }
+
+        if ($user->email_verified_at === null) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+        }
+
+        return redirect(config('services.frontend.url').'/verifikasi-email?status=verified');
+    }
+
+    /**
+     * Queue another verification email for the authenticated user.
+     *
+     * @return JsonResponse 200 when the email is queued or already verified
+     */
+    public function resendVerification(Request $request): JsonResponse
+    {
+        $user = $request->user();
+
+        if ($user->email_verified_at !== null) {
+            return response()->json(['message' => 'Email already verified.'], Response::HTTP_OK);
+        }
+
+        SendVerifyEmail::dispatch($user);
+
+        return response()->json(['message' => 'Verification email queued.'], Response::HTTP_OK);
     }
 
     /**
