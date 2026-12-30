@@ -15,6 +15,7 @@ return [
     'proof_not_allowed' => 'Bukti pembayaran hanya dapat diunggah untuk isi saldo yang menunggu.',
     'insufficient_balance' => 'Saldo dompet tidak cukup untuk nominal ini.',
     'not_pending' => 'Hanya transaksi yang menunggu yang dapat diubah.',
+    'not_cancellable' => 'Transaksi ini sedang menunggu konfirmasi admin dan tidak dapat dibatalkan lagi.',
     'admin_only' => 'Hanya admin yang dapat melakukan tindakan ini.',
     'percentage_fee_limit' => 'Biaya admin persentase tidak boleh lebih dari 100.',
     'payment_method_created' => 'Metode pembayaran berhasil dibuat.',

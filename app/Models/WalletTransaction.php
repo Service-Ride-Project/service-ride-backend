@@ -90,6 +90,17 @@ class WalletTransaction extends Model
     }
 
     /**
+     * Only a top up that has no payment proof yet can be cancelled. Once a proof is uploaded, or for any
+     * withdrawal, the transaction waits for admin and cancelling it would be hard to reverse.
+     */
+    public function isCancellable(): bool
+    {
+        return $this->status === WalletTransactionStatus::Pending
+            && $this->type === WalletTransactionType::Topup
+            && $this->proof_file === null;
+    }
+
+    /**
      * PDF invoices generated for this transaction, one per language.
      */
     public function invoices(): HasMany

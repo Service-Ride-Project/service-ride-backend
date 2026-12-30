@@ -181,10 +181,10 @@ class WalletService
         return DB::transaction(function () use ($transaction) {
             $locked = $this->lockTransaction($transaction);
 
-            $this->ensurePending($locked);
-
-            if ($locked->type === WalletTransactionType::Withdrawal) {
-                $this->lockWallet($locked->wallet_id)->increment('balance', $locked->amount + $locked->fee);
+            if (! $locked->isCancellable()) {
+                throw ValidationException::withMessages([
+                    'action' => [__('wallet.not_cancellable')],
+                ]);
             }
 
             $locked->status = WalletTransactionStatus::Cancelled;

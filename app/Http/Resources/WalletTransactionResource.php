@@ -32,6 +32,7 @@ class WalletTransactionResource extends JsonResource
                 && $this->status === WalletTransactionStatus::Pending
                 && $this->due_at->isPast(),
             'has_proof' => $this->proof_file !== null,
+            'can_cancel' => $this->isCancellable(),
             'proof_status' => $this->proof_status ? Str::snake($this->proof_status->name) : null,
             'proof_message' => $this->proof_message,
             'wallet' => $this->whenLoaded('wallet', fn () => new WalletResource($this->wallet)),

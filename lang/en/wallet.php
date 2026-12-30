@@ -15,6 +15,7 @@ return [
     'proof_not_allowed' => 'A proof of payment can only be uploaded for a pending top up.',
     'insufficient_balance' => 'The wallet balance is not enough for this amount.',
     'not_pending' => 'Only pending transactions can be changed.',
+    'not_cancellable' => 'This transaction is waiting for admin confirmation and can no longer be cancelled.',
     'admin_only' => 'Only admins can perform this action.',
     'percentage_fee_limit' => 'A percentage admin fee cannot be more than 100.',
     'payment_method_created' => 'Payment method created successfully.',
