@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AddressController;
 use App\Http\Controllers\Admin\BusinessApplicationController as AdminBusinessApplicationController;
 use App\Http\Controllers\Admin\PaymentMethodCategoryController as AdminPaymentMethodCategoryController;
 use App\Http\Controllers\Admin\PaymentMethodController as AdminPaymentMethodController;
@@ -116,3 +117,10 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 });
 
+Route::middleware('auth:sanctum')->prefix('addresses')->group(function () {
+    Route::get('/', [AddressController::class, 'index']);
+    Route::post('/', [AddressController::class, 'store']);
+    Route::put('/{address}', [AddressController::class, 'update']);
+    Route::delete('/{address}', [AddressController::class, 'destroy']);
+    Route::post('/{address}/primary', [AddressController::class, 'setPrimary']);
+});
