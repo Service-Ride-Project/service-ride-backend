@@ -2,22 +2,27 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WalletTransactionStatus;
+use App\Enums\WalletTransactionType;
 use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
 use App\Http\Requests\Wallet\StoreProofRequest;
 use App\Http\Requests\Wallet\StoreTopupRequest;
 use App\Http\Requests\Wallet\StoreWithdrawalRequest;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
+use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\UserWithdrawals;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
 use App\Services\WalletService;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
 use OpenApi\Attributes as OA;
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Symfony\Component\HttpFoundation\Response;
 
 class WalletController extends Controller
@@ -470,6 +475,65 @@ class WalletController extends Controller
         );
 
         return $this->created($transaction, 'wallet.withdrawal_created');
+    }
+
+    /**
+     * Downloads the PDF invoice of a completed transaction. Only the wallet owner may download it.
+     */
+    public function invoice(Request $request, Wallet $wallet, WalletTransaction $transaction): Response
+    {
+        Gate::authorize('view', $wallet);
+        $this->ensureInWallet($wallet, $transaction);
+        abort_unless($transaction->status === WalletTransactionStatus::Completed, Response::HTTP_NOT_FOUND);
+
+        $transaction->load(['userWithdrawal.withdrawalBanks', 'reference']);
+        $locale = app()->getLocale();
+        $user = $request->user();
+        $withdrawal = $transaction->userWithdrawal;
+
+        $qrSvg = QrCode::format('svg')->size(200)->margin(0)->generate($transaction->uuid);
+
+        $pdf = Pdf::loadView('invoices.wallet-transaction', [
+            'transaction' => $transaction,
+            'type' => match ($transaction->type) {
+                WalletTransactionType::Topup => 'topup',
+                WalletTransactionType::Withdrawal => 'withdrawal',
+                WalletTransactionType::Expense => 'expense',
+            },
+            'createdAt' => $transaction->created_at
+                ->locale(self::INVOICE_LOCALES[$locale] ?? 'id')
+                ->translatedFormat('l, d F Y H:i:s'),
+            'customerName' => $user->name,
+            'customerEmail' => $this->maskEmail($user->email),
+            'paymentMethod' => $transaction->snapshot_payment_method,
+            'destination' => $withdrawal === null ? null : [
+                'bank' => $withdrawal->withdrawalBanks?->name,
+                'account_name' => $withdrawal->name,
+                'account_number' => $this->maskAccountNumber($withdrawal->account_number),
+            ],
+            'order' => $transaction->reference instanceof Order ? $transaction->reference : null,
+            'logoPath' => resource_path('images/logo-horizontal.png'),
+            'qrBase64' => base64_encode($qrSvg),
+        ])->setPaper('a6', 'portrait');
+
+        return $pdf->download('invoice-'.$transaction->uuid.'.pdf');
+    }
+
+    /** Carbon locale for each API language, used for the invoice date. */
+    private const INVOICE_LOCALES = ['id' => 'id', 'en' => 'en', 'zh' => 'zh_CN'];
+
+    /** Shows the first two characters of the email and hides the rest of the local part. */
+    private function maskEmail(string $email): string
+    {
+        [$local, $domain] = explode('@', $email, 2) + [1 => ''];
+
+        return mb_substr($local, 0, 2).str_repeat('*', max(3, mb_strlen($local) - 2)).'@'.$domain;
+    }
+
+    /** Shows only the last four digits of an account number. */
+    private function maskAccountNumber(string $accountNumber): string
+    {
+        return str_repeat('*', max(0, strlen($accountNumber) - 4)).substr($accountNumber, -4);
     }
 
     private function ensureInWallet(Wallet $wallet, WalletTransaction $transaction): void

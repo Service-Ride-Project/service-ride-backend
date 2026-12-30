@@ -70,6 +70,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/wallets/{wallet}', [WalletController::class, 'show']);
     Route::get('/wallets/{wallet}/transactions', [WalletController::class, 'transactions']);
     Route::get('/wallets/{wallet}/transactions/{transaction}', [WalletController::class, 'transaction']);
+    Route::get('/wallets/{wallet}/transactions/{transaction}/invoice', [WalletController::class, 'invoice']);
     Route::post('/wallets/{wallet}/transactions/{transaction}/proof', [WalletController::class, 'proof']);
     Route::post('/wallets/{wallet}/transactions/{transaction}/cancel', [WalletController::class, 'cancel']);
     Route::post('/wallets/{wallet}/topups', [WalletController::class, 'topup']);
