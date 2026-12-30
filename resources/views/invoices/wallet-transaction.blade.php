@@ -9,13 +9,13 @@
         body { font-family: DejaVu Sans, sans-serif; font-size: 8.5px; color: #1f1f1f; }
         .page { position: relative; height: 140mm; padding: 8mm 8mm 0 8mm; box-sizing: border-box; }
         .logo { height: 6mm; }
-        h1 { font-size: 12px; margin: 4mm 0 1mm; }
+        h1 { font-size: 13px; font-weight: normal; margin: 4mm 0 1mm; }
         .muted { color: #6b6b6b; }
         table { width: 100%; border-collapse: collapse; margin-top: 2.5mm; }
         th, td { padding: 1.4mm 0.8mm; border-bottom: 0.2mm solid #e5e5e5; text-align: left; vertical-align: top; }
         th { font-weight: normal; color: #6b6b6b; width: 36%; }
         .right { text-align: right; }
-        .total th, .total td { font-size: 9.5px; font-weight: bold; color: #1f1f1f; }
+        .total th, .total td { font-size: 10px; font-weight: normal; color: #1f1f1f; }
         .footer { position: absolute; left: 8mm; right: 8mm; bottom: 8mm; }
         .footer-text { width: 62%; font-size: 7px; color: #6b6b6b; vertical-align: bottom; }
         .qr { width: 22mm; height: 22mm; }

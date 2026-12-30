@@ -1,14 +1,14 @@
 <?php
 
+use App\Http\Controllers\AccountController;
 use App\Http\Controllers\Admin\BusinessApplicationController as AdminBusinessApplicationController;
 use App\Http\Controllers\Admin\PaymentMethodCategoryController as AdminPaymentMethodCategoryController;
 use App\Http\Controllers\Admin\PaymentMethodController as AdminPaymentMethodController;
 use App\Http\Controllers\Admin\WalletTransactionController as AdminWalletTransactionController;
 use App\Http\Controllers\Admin\WithdrawalBankController as AdminWithdrawalBankController;
-use App\Http\Controllers\AccountController;
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\DemoRoleController;
 use App\Http\Controllers\BusinessApplicationController;
+use App\Http\Controllers\DemoRoleController;
 use App\Http\Controllers\PaymentMethodCategoryController;
 use App\Http\Controllers\PaymentMethodController;
 use App\Http\Controllers\RegionController;
@@ -70,7 +70,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/wallets/{wallet}', [WalletController::class, 'show']);
     Route::get('/wallets/{wallet}/transactions', [WalletController::class, 'transactions']);
     Route::get('/wallets/{wallet}/transactions/{transaction}', [WalletController::class, 'transaction']);
-    Route::get('/wallets/{wallet}/transactions/{transaction}/invoice', [WalletController::class, 'invoice']);
+    Route::post('/wallets/{wallet}/transactions/{transaction}/invoice', [WalletController::class, 'requestInvoice']);
+    Route::get('/wallets/{wallet}/transactions/{transaction}/invoice', [WalletController::class, 'invoiceStatus']);
+    Route::get('/wallets/{wallet}/transactions/{transaction}/invoice/file', [WalletController::class, 'invoiceFile']);
     Route::post('/wallets/{wallet}/transactions/{transaction}/proof', [WalletController::class, 'proof']);
     Route::post('/wallets/{wallet}/transactions/{transaction}/cancel', [WalletController::class, 'cancel']);
     Route::post('/wallets/{wallet}/topups', [WalletController::class, 'topup']);
@@ -113,3 +115,4 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/withdrawal-banks/{bank}', [AdminWithdrawalBankController::class, 'destroy']);
     });
 });
+

@@ -2,27 +2,28 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\WalletInvoiceStatus;
 use App\Enums\WalletTransactionStatus;
-use App\Enums\WalletTransactionType;
 use App\Http\Requests\Wallet\ListWalletTransactionsRequest;
 use App\Http\Requests\Wallet\StoreProofRequest;
 use App\Http\Requests\Wallet\StoreTopupRequest;
 use App\Http\Requests\Wallet\StoreWithdrawalRequest;
+use App\Http\Resources\WalletInvoiceResource;
 use App\Http\Resources\WalletResource;
 use App\Http\Resources\WalletTransactionResource;
-use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\UserWithdrawals;
 use App\Models\Wallet;
+use App\Models\WalletInvoice;
 use App\Models\WalletTransaction;
+use App\Services\WalletInvoiceService;
 use App\Services\WalletService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use OpenApi\Attributes as OA;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Symfony\Component\HttpFoundation\Response;
 
 class WalletController extends Controller
@@ -478,62 +479,57 @@ class WalletController extends Controller
     }
 
     /**
-     * Downloads the PDF invoice of a completed transaction. Only the wallet owner may download it.
+     * Queues the PDF invoice of a completed transaction. A worker renders the file in the background.
      */
-    public function invoice(Request $request, Wallet $wallet, WalletTransaction $transaction): Response
+    public function requestInvoice(Request $request, Wallet $wallet, WalletTransaction $transaction): JsonResponse
     {
         Gate::authorize('view', $wallet);
         $this->ensureInWallet($wallet, $transaction);
         abort_unless($transaction->status === WalletTransactionStatus::Completed, Response::HTTP_NOT_FOUND);
 
-        $transaction->load(['userWithdrawal.withdrawalBanks', 'reference']);
-        $locale = app()->getLocale();
-        $user = $request->user();
-        $withdrawal = $transaction->userWithdrawal;
+        $invoice = app(WalletInvoiceService::class)->request($transaction, $request->user());
 
-        $qrSvg = QrCode::format('svg')->size(200)->margin(0)->generate($transaction->uuid);
-
-        $pdf = Pdf::loadView('invoices.wallet-transaction', [
-            'transaction' => $transaction,
-            'type' => match ($transaction->type) {
-                WalletTransactionType::Topup => 'topup',
-                WalletTransactionType::Withdrawal => 'withdrawal',
-                WalletTransactionType::Expense => 'expense',
-            },
-            'createdAt' => $transaction->created_at
-                ->locale(self::INVOICE_LOCALES[$locale] ?? 'id')
-                ->translatedFormat('l, d F Y H:i:s'),
-            'customerName' => $user->name,
-            'customerEmail' => $this->maskEmail($user->email),
-            'paymentMethod' => $transaction->snapshot_payment_method,
-            'destination' => $withdrawal === null ? null : [
-                'bank' => $withdrawal->withdrawalBanks?->name,
-                'account_name' => $withdrawal->name,
-                'account_number' => $this->maskAccountNumber($withdrawal->account_number),
-            ],
-            'order' => $transaction->reference instanceof Order ? $transaction->reference : null,
-            'logoPath' => resource_path('images/logo-horizontal.png'),
-            'qrBase64' => base64_encode($qrSvg),
-        ])->setPaper('a6', 'portrait');
-
-        return $pdf->download('invoice-'.$transaction->uuid.'.pdf');
+        return (new WalletInvoiceResource($invoice))->response()->setStatusCode(Response::HTTP_ACCEPTED);
     }
 
-    /** Carbon locale for each API language, used for the invoice date. */
-    private const INVOICE_LOCALES = ['id' => 'id', 'en' => 'en', 'zh' => 'zh_CN'];
-
-    /** Shows the first two characters of the email and hides the rest of the local part. */
-    private function maskEmail(string $email): string
+    /**
+     * Returns the generation status of the invoice in the current language.
+     */
+    public function invoiceStatus(Request $request, Wallet $wallet, WalletTransaction $transaction): JsonResponse
     {
-        [$local, $domain] = explode('@', $email, 2) + [1 => ''];
+        Gate::authorize('view', $wallet);
+        $this->ensureInWallet($wallet, $transaction);
 
-        return mb_substr($local, 0, 2).str_repeat('*', max(3, mb_strlen($local) - 2)).'@'.$domain;
+        $invoice = $this->currentInvoice($transaction);
+        abort_if($invoice === null, Response::HTTP_NOT_FOUND);
+
+        return (new WalletInvoiceResource($invoice))->response();
     }
 
-    /** Shows only the last four digits of an account number. */
-    private function maskAccountNumber(string $accountNumber): string
+    /**
+     * Streams the stored PDF once the invoice is ready.
+     */
+    public function invoiceFile(Request $request, Wallet $wallet, WalletTransaction $transaction): Response
     {
-        return str_repeat('*', max(0, strlen($accountNumber) - 4)).substr($accountNumber, -4);
+        Gate::authorize('view', $wallet);
+        $this->ensureInWallet($wallet, $transaction);
+
+        $invoice = $this->currentInvoice($transaction);
+        abort_unless(
+            $invoice?->status === WalletInvoiceStatus::Ready && $invoice->file_path !== null,
+            Response::HTTP_NOT_FOUND,
+        );
+
+        return Storage::disk('local')->download(
+            $invoice->file_path,
+            'invoice-'.$transaction->uuid.'.pdf',
+            ['Content-Type' => 'application/pdf'],
+        );
+    }
+
+    private function currentInvoice(WalletTransaction $transaction): ?WalletInvoice
+    {
+        return $transaction->invoices()->where('locale', app()->getLocale())->first();
     }
 
     private function ensureInWallet(Wallet $wallet, WalletTransaction $transaction): void

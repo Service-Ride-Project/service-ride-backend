@@ -89,6 +89,14 @@ class WalletTransaction extends Model
         return $this->morphTo();
     }
 
+    /**
+     * PDF invoices generated for this transaction, one per language.
+     */
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(WalletInvoice::class, 'wallet_transaction_id');
+    }
+
     public function snapshots(): HasMany
     {
         return $this->hasMany(WalletTransactionSnapshot::class)->oldest();
