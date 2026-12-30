@@ -22,7 +22,7 @@ class StoreWithdrawalRequest extends FormRequest
                     ->where('user_id', $this->user()->id)
                     ->whereNull('deleted_at'),
             ],
-            'amount' => ['required', 'integer', 'min:1', 'max:2147483647'],
+            'amount' => ['required', 'integer', 'min:20000', 'max:2147483647'],
         ];
     }
 }
