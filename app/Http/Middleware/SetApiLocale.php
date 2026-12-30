@@ -11,7 +11,7 @@ class SetApiLocale
     /**
      * Languages the API can answer in. Anything else falls back to Indonesian.
      */
-    private const SUPPORTED = ['id', 'en', 'zh'];
+    private const SUPPORTED = ['id', 'en'];
 
     /**
      * Use the language from the Accept-Language header for validation and API messages.
