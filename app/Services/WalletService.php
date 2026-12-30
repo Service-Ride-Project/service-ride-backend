@@ -9,6 +9,7 @@ use App\Enums\WalletTransactionStatus;
 use App\Enums\WalletTransactionType;
 use App\Enums\WalletType;
 use App\Models\Business;
+use App\Models\Order;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Models\UserWithdrawals;
@@ -138,6 +139,35 @@ class WalletService
                 'amount' => $amount,
                 'fee' => $bank->fee,
                 'due_at' => now()->addDays(self::PROCESSING_DAYS),
+            ]);
+
+            $this->recordSnapshot($transaction);
+
+            return $transaction;
+        });
+    }
+
+    /**
+     * Pays a marketplace order from the wallet. Called by the system only (never from a request).
+     */
+    public function payOrder(Wallet $wallet, Order $order): WalletTransaction
+    {
+        return DB::transaction(function () use ($wallet, $order) {
+            $locked = $this->lockWallet($wallet->id);
+            $amount = (int) $order->total_amount;
+
+            $this->ensureBalance($locked, $amount);
+
+            $locked->decrement('balance', $amount);
+
+            $transaction = $locked->transactions()->create([
+                'type' => WalletTransactionType::Expense,
+                'status' => WalletTransactionStatus::Completed,
+                'amount' => $amount,
+                'fee' => 0,
+                'description' => 'Order #'.$order->id,
+                'reference_type' => Order::class,
+                'reference_id' => $order->id,
             ]);
 
             $this->recordSnapshot($transaction);

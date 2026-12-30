@@ -17,4 +17,9 @@ enum WalletTransactionType: int
      */
     case Withdrawal = 2;
 
+    /**
+     * Balance spent on a marketplace order. Created by the system only, never by the user.
+     */
+    case Expense = 3;
+
 }

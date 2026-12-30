@@ -8,6 +8,7 @@ use App\Enums\WalletTransactionType;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 
@@ -80,6 +81,14 @@ class WalletTransaction extends Model
      *
      * @return HasMany<WalletTransactionSnapshot, $this>
      */
+    /**
+     * What the transaction pays for (an Order now; a booking later). Nullable for top ups and withdrawals.
+     */
+    public function reference(): MorphTo
+    {
+        return $this->morphTo();
+    }
+
     public function snapshots(): HasMany
     {
         return $this->hasMany(WalletTransactionSnapshot::class)->oldest();
